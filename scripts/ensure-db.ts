@@ -16,6 +16,7 @@ async function main() {
 
   // Aguarda o postgres responder
   let connected = false;
+  let lastError = "";
   for (let attempt = 1; attempt <= 30; attempt++) {
     const client = new Client({
       host,
@@ -28,7 +29,6 @@ async function main() {
     try {
       await client.connect();
       console.log("Conectado ao Postgres com sucesso!");
-      connected = true;
 
       // 1. Garante os papéis pos_reader, pos_owner e pos_app
       console.log("Verificando papéis do banco (pos_reader, pos_owner, pos_app)...");
@@ -66,17 +66,18 @@ async function main() {
       }
 
       await client.end();
+      connected = true;
       break;
     } catch (err: unknown) {
       await client.end().catch(() => {});
-      const msg = err instanceof Error ? err.message : String(err);
-      console.log(`Tentativa ${attempt}/30: aguardando Postgres (${msg})...`);
+      lastError = err instanceof Error ? err.message : String(err);
+      console.log(`Tentativa ${attempt}/30: aguardando Postgres (${lastError})...`);
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   }
 
   if (!connected) {
-    throw new Error("Não foi possível conectar ao Postgres como superusuário após 30 tentativas.");
+    throw new Error(`Não foi possível conectar/configurar o Postgres após 30 tentativas. Último erro: ${lastError}`);
   }
 }
 

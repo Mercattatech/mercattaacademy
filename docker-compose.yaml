@@ -1,28 +1,21 @@
 # ==============================================================================
-# Mercatta Academy / POS-SAAS - Stack para Coolify / Hostinger VPS
+# Mercatta Academy / POS-SAAS - Stack nativa para Coolify (Hostinger VPS)
 # ==============================================================================
 #
-# Para usar no Coolify:
-# 1. No Coolify: Projects -> New Resource -> Docker Compose
-# 2. Conecte seu repositório Git ou cole este arquivo.
-# 3. Preencha as variáveis de ambiente no Coolify (Environment Variables).
+# Como usar no Coolify:
+# 1. Crie um recurso conectado ao repositório Git (Build pack: Docker Compose).
+# 2. Preencha as variáveis de ambiente na aba Environment Variables.
+# 3. Configure o domínio do serviço "app" (porta 3000) na aba Domains do Coolify.
 #
-name: mercatta-academy
-
 services:
   postgres:
     image: postgres:16
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Defina POSTGRES_SUPERUSER_PASSWORD}
-      POS_OWNER_PASSWORD: ${POS_OWNER_PASSWORD:?Defina POS_OWNER_PASSWORD}
-      POS_APP_PASSWORD: ${POS_APP_PASSWORD:?Defina POS_APP_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
     volumes:
       - pg_data:/var/lib/postgresql/data
-      - ./db/setup/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
-      - ./deploy/initdb/02-passwords.sh:/docker-entrypoint-initdb.d/02-passwords.sh:ro
-      - ./db/setup/database.sql:/docker-entrypoint-initdb.d/03-database.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -35,12 +28,14 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Defina MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Defina MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio_admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
       - minio_data:/data
+    expose:
+      - "9000"
+      - "9001"
 
-  # Executa as migrations do banco, inicializa o bucket S3 e cria o usuário Master automaticamente
   migrator:
     build:
       context: .
@@ -56,30 +51,23 @@ services:
       NODE_ENV: production
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
-      POSTGRES_SUPERUSER_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Defina POSTGRES_SUPERUSER_PASSWORD}
-      POS_OWNER_PASSWORD: ${POS_OWNER_PASSWORD:?Defina POS_OWNER_PASSWORD}
-      POS_APP_PASSWORD: ${POS_APP_PASSWORD:?Defina POS_APP_PASSWORD}
+      POSTGRES_SUPERUSER_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      POS_OWNER_PASSWORD: ${POS_OWNER_PASSWORD}
+      POS_APP_PASSWORD: ${POS_APP_PASSWORD}
       DATABASE_URL: postgres://pos_app:${POS_APP_PASSWORD}@postgres:5432/pos_saas
       DATABASE_OWNER_URL: postgres://pos_owner:${POS_OWNER_PASSWORD}@postgres:5432/pos_saas
-      ROOT_DOMAIN: ${ROOT_DOMAIN:?Defina ROOT_DOMAIN}
-      BETTER_AUTH_URL: https://${ROOT_DOMAIN}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Defina BETTER_AUTH_SECRET}
-      PAYMENT_SECRET: ${PAYMENT_SECRET:?Defina PAYMENT_SECRET}
+      ROOT_DOMAIN: ${ROOT_DOMAIN}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://${ROOT_DOMAIN}}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      PAYMENT_SECRET: ${PAYMENT_SECRET}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
       S3_BUCKET: pos-saas
-      S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minio_admin}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       MASTER_EMAIL: ${MASTER_EMAIL:-}
       MASTER_PASSWORD: ${MASTER_PASSWORD:-}
-    command: >
-      sh -c "npm run db:ensure &&
-             npm run storage:init &&
-             npm run db:migrate &&
-             if [ -n \"$$MASTER_EMAIL\" ] && [ -n \"$$MASTER_PASSWORD\" ]; then
-               echo 'Configurando conta Master...';
-               npm run seed:master || echo 'Aviso: Conta master pode ser criada posteriormente.';
-             fi"
+    command: ["npm", "run", "bootstrap"]
 
   app:
     build:
@@ -96,15 +84,15 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgres://pos_app:${POS_APP_PASSWORD}@postgres:5432/pos_saas
       DATABASE_OWNER_URL: postgres://pos_owner:${POS_OWNER_PASSWORD}@postgres:5432/pos_saas
-      ROOT_DOMAIN: ${ROOT_DOMAIN:?Defina ROOT_DOMAIN}
-      BETTER_AUTH_URL: https://${ROOT_DOMAIN}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Defina BETTER_AUTH_SECRET}
-      PAYMENT_SECRET: ${PAYMENT_SECRET:?Defina PAYMENT_SECRET}
+      ROOT_DOMAIN: ${ROOT_DOMAIN}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://${ROOT_DOMAIN}}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      PAYMENT_SECRET: ${PAYMENT_SECRET}
       S3_ENDPOINT: http://minio:9000
-      S3_PUBLIC_ENDPOINT: https://arquivos.${ROOT_DOMAIN}
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-https://arquivos.${ROOT_DOMAIN}}
       S3_REGION: us-east-1
       S3_BUCKET: pos-saas
-      S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minio_admin}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
@@ -113,27 +101,6 @@ services:
     expose:
       - "3000"
 
-  # Caddy provê SSL automático sob demanda para todos os subdomínios (*.dominio.com.br)
-  # sem precisar de chaves DNS de provedor.
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on:
-      - app
-      - minio
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL:?Defina ACME_EMAIL}
-      ROOT_DOMAIN: ${ROOT_DOMAIN:?Defina ROOT_DOMAIN}
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./deploy/Caddyfile.vps:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
 volumes:
   pg_data:
   minio_data:
-  caddy_data:
-  caddy_config:
