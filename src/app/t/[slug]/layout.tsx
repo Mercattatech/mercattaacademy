@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Page } from "@/components/ui";
+import { brandStyle } from "@/lib/branding";
 import { resolveTenant } from "@/lib/tenant";
 
 /**
@@ -14,11 +15,11 @@ export default async function TenantLayout({ children, params }: { children: Rea
   const tenant = await resolveTenant(slug);
   if (!tenant) notFound();
 
-  const brandStyle = tenant.brand.primary ? ({ "--color-brand": tenant.brand.primary } as React.CSSProperties) : undefined;
+  const style = brandStyle(tenant.brand);
 
   if (tenant.status === "suspended") {
     return (
-      <div style={brandStyle} data-theme="tenant">
+      <div style={style} data-theme="tenant">
         <Page>
           <h1 className="text-4xl font-bold tracking-tight">{tenant.name}</h1>
           <p className="mt-4 max-w-prose">
@@ -31,7 +32,7 @@ export default async function TenantLayout({ children, params }: { children: Rea
   }
 
   return (
-    <div style={brandStyle} data-theme="tenant" className="min-h-dvh">
+    <div style={style} data-theme="tenant" className="min-h-dvh">
       {children}
     </div>
   );

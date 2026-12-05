@@ -4,6 +4,7 @@ import { Icon } from "@/components/icon";
 import { withContext } from "@/lib/db";
 import { sinceText } from "@/lib/format";
 import { requireMaster } from "@/lib/guards";
+import { PLATFORM_TITLE } from "@/lib/platform";
 import { courseUsage } from "@/lib/services/academic";
 import { formatBRL } from "@/lib/services/billing";
 import { listTenants, masterAlerts, stageOf } from "./data";
@@ -24,6 +25,7 @@ const ACTIONS: Record<string, string> = {
   invoice_paid: "registrou o pagamento de",
   support_access: "entrou como suporte em",
   plan_updated: "alterou os valores do plano",
+  plan_changed: "trocou o plano de",
 };
 
 const TZ = "America/Sao_Paulo";
@@ -92,7 +94,7 @@ export default async function MasterOverviewPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHead title="Visão geral" sub={month.charAt(0).toUpperCase() + month.slice(1)} />
+      <PageHead title={`Bem-vindo à ${PLATFORM_TITLE}`} sub={month.charAt(0).toUpperCase() + month.slice(1)} />
 
       <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] overflow-hidden rounded-2xl border border-line bg-surface">
         {kpis.map((k) => (

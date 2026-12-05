@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthShell, AuthTitle } from "@/components/auth-shell";
 import { Icon } from "@/components/icon";
+import { MercattaLogo } from "@/components/mercatta-logo";
+import { type Brand, brandStyle } from "@/lib/branding";
 import { pool } from "@/lib/db";
 import { ROLE_LABELS, type Role } from "@/lib/services/invites";
 import { getSession, isPlatformAdmin } from "@/lib/session";
@@ -10,7 +12,7 @@ import { SwitchAccountButton } from "./switch-account-button";
 
 export const metadata = { title: "Escolher instituição" };
 
-type Institution = { slug: string; name: string; brand: { primary?: string }; roles: string[] };
+type Institution = { slug: string; name: string; brand: Brand; roles: string[] };
 
 /** Depois do login: quem tem uma só instituição entra direto; quem tem várias escolhe aqui. */
 export default async function ChooseInstitutionPage() {
@@ -45,7 +47,7 @@ export default async function ChooseInstitutionPage() {
             <li key={i.slug}>
               <Link
                 href={tenantPath(i.slug)}
-                style={i.brand.primary ? ({ "--color-brand": i.brand.primary } as React.CSSProperties) : undefined}
+                style={brandStyle(i.brand)}
                 data-theme="tenant"
                 className="flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-ink no-underline hover:border-brand hover:text-ink"
               >
@@ -64,10 +66,10 @@ export default async function ChooseInstitutionPage() {
         {master && (
           <li>
             <Link href="/master" className="flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-ink no-underline hover:border-brand hover:text-ink">
-              <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-ink font-display text-sm font-bold text-white">SSD</span>
+              <MercattaLogo variant="mark" className="size-12" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-base font-semibold">Painel master</span>
-                <span className="text-sm text-ink-muted">Administração da plataforma</span>
+                <span className="text-sm text-ink-muted">Administração da Mercatta Academy</span>
               </span>
               <Icon name="chevronRight" size={22} className="text-ink-subtle" />
             </Link>

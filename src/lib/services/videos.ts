@@ -1,17 +1,7 @@
 import type { PoolClient } from "pg";
-import { VIDEO_TYPES } from "../storage";
 
 /** Quem envia e organiza os vídeos de um módulo: coordenação e administração. */
 export const canManageVideos = (roles: string[]) => roles.some((r) => r === "admin" || r === "coordenacao");
-
-export const VIDEO_EXT: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
-
-export function isVideoType(t: string): t is (typeof VIDEO_TYPES)[number] {
-  return (VIDEO_TYPES as readonly string[]).includes(t);
-}
-
-export const videoKey = (tenantId: string, moduleId: string, videoId: string, contentType: string) =>
-  `${tenantId}/videos/${moduleId}/${videoId}.${VIDEO_EXT[contentType] ?? "mp4"}`;
 
 export type VideoRow = {
   id: string;
@@ -19,9 +9,12 @@ export type VideoRow = {
   position: number;
   title: string;
   description: string;
-  storage_key: string;
-  content_type: string;
-  size_bytes: string; // bigint chega como texto
+  provider: "file" | "youtube" | "vimeo" | "bunny";
+  embed_url: string | null;
+  /** Só vídeos antigos enviados ao servidor (provider = 'file'). */
+  storage_key: string | null;
+  content_type: string | null;
+  size_bytes: string | null; // bigint chega como texto
   status: "uploading" | "ready";
   created_at: Date;
 };
@@ -178,4 +171,48 @@ export async function moduleReport(c: PoolClient, moduleId: string, videoIds: st
     })
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   return { students: rows, perVideo, total: students.length };
+}
+
+/** Quem pode abrir a aula gravada: equipe da instituição, ou aluno com acesso liberado ao curso. */
+export async function canOpenVideo(c: PoolClient, videoId: string, userId: string, staff: boolean): Promise<{ moduleId: string } | null> {
+  const v = (await c.query<{ module_id: string }>("select module_id from module_videos where id = $1 and status = 'ready'", [videoId])).rows[0];
+  if (!v) return null;
+  return staff || (await studentCanWatch(c, v.module_id, userId)) ? { moduleId: v.module_id } : null;
+}
+
+export type AssessmentCard = { id: string; title: string; weight: string; max_score: string; due_on: string | null; cohort_name: string; score: string | null };
+
+/**
+ * Provas que aparecem ao final desta aula gravada. Se for a última aula do módulo,
+ * entram também as provas do fim do módulo. Aluno vê só as da própria turma e a nota; equipe vê todas.
+ */
+export async function assessmentsAfterVideo(c: PoolClient, input: { videoId: string; moduleId: string; userId: string; staff: boolean; isLast: boolean }): Promise<AssessmentCard[]> {
+  return (
+    await c.query<AssessmentCard>(
+      `select a.id, a.title, a.weight, a.max_score, a.due_on::text, co.name as cohort_name,
+              (select g.score from grades g join enrollments e on e.tenant_id = g.tenant_id and e.id = g.enrollment_id
+                where g.assessment_id = a.id and e.user_id = $4 limit 1) as score
+         from assessments a
+         join cohort_modules cm on cm.tenant_id = a.tenant_id and cm.id = a.cohort_module_id
+         join cohorts co on co.tenant_id = a.tenant_id and co.id = a.cohort_id
+        where (a.after_video_id = $1 or ($3::boolean and a.after_video_id is null and a.after_lesson_id is null and cm.program_module_id = $2))
+          and ($5::boolean or exists (select 1 from enrollments e where e.cohort_id = a.cohort_id and e.user_id = $4 and e.status = 'active' and e.stage = 'released'))
+        order by co.created_at, a.created_at`,
+      [input.videoId, input.moduleId, input.isLast, input.userId, input.staff],
+    )
+  ).rows;
+}
+
+/** Provas que aparecem ao final de uma aula ao vivo (a turma da aula já foi conferida pelo acesso à sala). */
+export async function assessmentsAfterLesson(c: PoolClient, lessonId: string, userId: string): Promise<AssessmentCard[]> {
+  return (
+    await c.query<AssessmentCard>(
+      `select a.id, a.title, a.weight, a.max_score, a.due_on::text, co.name as cohort_name,
+              (select g.score from grades g join enrollments e on e.tenant_id = g.tenant_id and e.id = g.enrollment_id
+                where g.assessment_id = a.id and e.user_id = $2 limit 1) as score
+         from assessments a join cohorts co on co.tenant_id = a.tenant_id and co.id = a.cohort_id
+        where a.after_lesson_id = $1 order by a.created_at`,
+      [lessonId, userId],
+    )
+  ).rows;
 }

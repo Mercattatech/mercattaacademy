@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { formatBRL } from "@/lib/services/billing";
 import type { ShowcaseProgram } from "@/lib/services/showcase";
+import { coverUrl } from "@/lib/services/program-cover";
+import { kindLabel } from "@/lib/program-kinds";
 import type { Labels } from "@/lib/tenant";
 import { Icon } from "./icon";
 
@@ -9,7 +11,8 @@ export function priceText(cents: number | null): string {
 }
 
 /** Preço como no protótipo: parcela em destaque e o total à vista embaixo. */
-export function priceParts(p: Pick<ShowcaseProgram, "price_cents" | "max_installments" | "payment_note">): { main: string; sub: string | null } {
+export function priceParts(p: Pick<ShowcaseProgram, "price_cents" | "max_installments" | "payment_note"> & { access?: string }): { main: string; sub: string | null } {
+  if (p.access === "free") return { main: "Gratuito", sub: null };
   if (p.price_cents == null) return { main: "Consulte a secretaria", sub: null };
   if (p.max_installments > 1) {
     return { main: `${p.max_installments}x ${formatBRL(Math.ceil(p.price_cents / p.max_installments))}`, sub: `ou ${formatBRL(p.price_cents)} à vista` };
@@ -51,7 +54,12 @@ export function Vitrine({ slug, labels, programs }: { slug: string; labels: Labe
                   href={`/t/${slug}/cursos/${p.id}`}
                   className="-mx-4 flex flex-wrap items-start gap-x-10 gap-y-4 rounded-2xl px-4 py-7 text-ink no-underline hover:bg-canvas hover:text-ink sm:-mx-5 sm:px-5"
                 >
+                  {p.cover_version && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={coverUrl(slug, p.id, p.cover_version)!} alt="" className="aspect-[16/10] w-full max-w-[200px] flex-none rounded-xl border border-line object-cover" />
+                  )}
                   <span className="flex min-w-0 flex-[1_1_380px] flex-col gap-2">
+                    <span className="text-[13px] font-semibold text-brand-ink">{kindLabel(p.kind)}</span>
                     <span className="font-display text-[26px] leading-[1.15] font-semibold tracking-[-0.015em]">{p.name}</span>
                     {p.summary && <span className="max-w-[56ch] text-base text-ink-muted">{p.summary}</span>}
                     <span className="mt-1 flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-muted">
@@ -72,7 +80,7 @@ export function Vitrine({ slug, labels, programs }: { slug: string; labels: Labe
                     </span>
                   </span>
                   <span className="flex min-w-[200px] flex-none flex-col gap-0.5">
-                    {p.max_installments > 1 && p.price_cents != null && <span className="text-[13px] text-ink-subtle">a partir de</span>}
+                    {p.access !== "free" && p.max_installments > 1 && p.price_cents != null && <span className="text-[13px] text-ink-subtle">a partir de</span>}
                     <span className="font-display text-[28px] font-semibold tracking-[-0.02em]">{price.main}</span>
                     {price.sub && <span className="text-sm text-ink-muted">{price.sub}</span>}
                     <span className="mt-2.5 flex items-center gap-1 text-[15px] font-semibold text-brand-ink">

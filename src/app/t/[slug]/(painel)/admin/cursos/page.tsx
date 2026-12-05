@@ -6,7 +6,9 @@ import { withContext } from "@/lib/db";
 import { can, requireStaff, STAFF_ROLES } from "@/lib/guards";
 import { getLabels } from "@/lib/tenant";
 import { createProgramAction } from "../actions";
-import { cx } from "@/components/ui";
+import { cx, Field } from "@/components/ui";
+import { ProgramTypeFields } from "@/components/program-fields";
+import { kindLabel } from "@/lib/program-kinds";
 
 const PROGRAM_STATUS: Record<string, { label: string; tone: Tone; icon: "currentStep" | "edit" | "folder" }> = {
   draft: { label: "Rascunho", tone: "muted", icon: "edit" },
@@ -14,7 +16,7 @@ const PROGRAM_STATUS: Record<string, { label: string; tone: Tone; icon: "current
   archived: { label: "Arquivado", tone: "muted", icon: "folder" },
 };
 
-/** Pós-graduações (protótipo): lista com situação, alunos e "Editar grade". */
+/** Cursos (protótipo): lista com situação, alunos e "Editar grade". */
 export default async function ProgramsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ novo?: string }> }) {
   const { slug } = await params;
   const { novo } = await searchParams;
@@ -24,8 +26,8 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
   const base = `/t/${slug}/admin/cursos`;
   const programs = await withContext({ tenantId: ctx.tenant.id }, async (c) =>
     (
-      await c.query<{ id: string; name: string; status: string; modules: number; cohorts: number; hours: number | null; students: number }>(`
-      select p.id, p.name, p.status,
+      await c.query<{ id: string; name: string; status: string; kind: string; access: string; modules: number; cohorts: number; hours: number | null; students: number }>(`
+      select p.id, p.name, p.status, p.kind, p.access,
              (select count(*)::int from program_modules m where m.program_id = p.id) as modules,
              (select count(*)::int from cohorts co where co.program_id = p.id) as cohorts,
              (select sum(m.workload_hours)::int from program_modules m where m.program_id = p.id) as hours,
@@ -58,7 +60,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 id="novo" className="m-0 font-sans text-lg font-semibold">Nova {labels.program.singular.toLowerCase()}</h2>
-              <p className="mt-1 mb-0 text-sm text-ink-muted">Nasce como rascunho. Publique quando a grade estiver pronta.</p>
+              <p className="mt-1 mb-0 text-sm text-ink-muted">Defina o tipo, o acesso e a capa. Nasce como rascunho: depois crie as turmas e os módulos e publique quando estiver pronto.</p>
             </div>
             {programs.length > 0 && (
               <Link href={base} aria-label="Fechar" className="-mt-2 -mr-2 flex size-11 items-center justify-center rounded-[10px] text-ink-muted hover:bg-sunken">
@@ -66,21 +68,20 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
               </Link>
             )}
           </div>
-          <ActionForm action={createProgramAction.bind(null, slug)} submitLabel="Criar e montar a grade" submitClassName={cx(btnPrimary, "self-start")} className="flex flex-col gap-4">
-            <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-              <label className={labelCls}>
-                Nome
-                <input name="name" required className={inputCls} placeholder="Ex.: Harmonização Orofacial" />
-              </label>
-              <label className={labelCls}>
-                Carga horária (h)
-                <input name="workloadHours" type="number" min={1} inputMode="numeric" className={inputCls} />
+          <ActionForm action={createProgramAction.bind(null, slug)} submitLabel="Criar curso" submitClassName={cx(btnPrimary, "self-start")} className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2"><Field label="Nome" name="name" id="new-program-name" required placeholder="Ex.: Harmonização Orofacial" /></div>
+              <ProgramTypeFields>
+                <Field label="Valor (R$)" name="priceReais" inputMode="decimal" id="new-program-price" hint="Vazio = 'Consulte a secretaria'." />
+                <Field label="Máximo de parcelas" name="maxInstallments" type="number" min={1} max={12} defaultValue={1} id="new-program-installments" />
+              </ProgramTypeFields>
+              <Field label="Carga horária (h)" name="workloadHours" type="number" min={1} inputMode="numeric" id="new-program-hours" />
+              <div className="sm:col-span-2"><Field label="Resumo para a vitrine" name="summary" maxLength={400} id="new-program-summary" hint="Uma ou duas frases." /></div>
+              <label className={`${labelCls} sm:col-span-2`}>
+                Descrição
+                <textarea name="description" rows={4} className={textareaCls} />
               </label>
             </div>
-            <label className={labelCls}>
-              Descrição
-              <textarea name="description" rows={4} className={textareaCls} />
-            </label>
           </ActionForm>
         </section>
       )}
@@ -96,7 +97,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
                 <span className="flex flex-[1_1_280px] flex-col gap-1">
                   <Link href={`${base}/${p.id}`} className={`text-[17px] font-semibold no-underline hover:underline ${p.status === "archived" ? "text-ink-muted" : "text-ink"}`}>{p.name}</Link>
                   <span className="text-sm text-ink-muted">
-                    {lower(p.modules, labels.module)}
+                    {kindLabel(p.kind)} · {p.access === "free" ? "Gratuito" : "Pago"} · {lower(p.modules, labels.module)}
                     {p.hours ? ` · ${p.hours} h` : ""} · {lower(p.cohorts, labels.cohort)}
                   </span>
                 </span>
@@ -104,7 +105,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
                 <span className="w-[110px] text-sm text-ink-muted">
                   <strong className="font-display text-xl font-semibold text-ink">{p.students}</strong> alunos
                 </span>
-                <Link href={`${base}/${p.id}`} className={btnOutline}>{p.status === "archived" ? "Ver" : "Editar grade"}</Link>
+                <Link href={`${base}/${p.id}`} className={btnOutline}>{p.status === "archived" ? "Ver" : "Abrir curso"}</Link>
               </div>
             );
           })}

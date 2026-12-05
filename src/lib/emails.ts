@@ -1,4 +1,4 @@
-import { sendEmail } from "./email";
+import { sendTenantEmail } from "./tenant-email";
 import { ROLE_LABELS, type Role } from "./services/invites";
 import { tenantUrl } from "./urls";
 
@@ -14,6 +14,7 @@ function layout(tenantName: string, body: string): string {
 
 /** Convite de equipe ou de aluno. Retorna o link para o caso de o e-mail não ser enviado (desenvolvimento). */
 export async function sendInviteEmail(input: {
+  tenantId: string;
   tenantSlug: string;
   tenantName: string;
   email: string;
@@ -32,7 +33,7 @@ export async function sendInviteEmail(input: {
     `<p>${greeting} ${what}</p><p>Para acessar, crie sua senha pelo link abaixo (válido por 7 dias):</p>
      <p><a href="${url}" style="background:#1f4e79;color:#fff;padding:10px 16px;text-decoration:none;border-radius:6px">Aceitar convite</a></p>`,
   );
-  const result = await sendEmail({
+  const result = await sendTenantEmail(input.tenantId, {
     to: input.email,
     subject: input.cohortName ? `Sua matrícula em ${input.tenantName}` : `Convite para ${input.tenantName}`,
     html,
@@ -43,9 +44,9 @@ export async function sendInviteEmail(input: {
 }
 
 /** Aviso a quem já tinha conta e foi matriculado direto. */
-export async function sendEnrolledEmail(input: { tenantSlug: string; tenantName: string; email: string; name: string; cohortName: string }) {
+export async function sendEnrolledEmail(input: { tenantId: string; tenantSlug: string; tenantName: string; email: string; name: string; cohortName: string }) {
   const url = tenantUrl(input.tenantSlug, "/");
-  await sendEmail({
+  await sendTenantEmail(input.tenantId, {
     to: input.email,
     subject: `Sua matrícula em ${input.tenantName}`,
     html: layout(
@@ -58,10 +59,10 @@ export async function sendEnrolledEmail(input: { tenantSlug: string; tenantName:
 }
 
 /** Aviso da instituição enviado também por e-mail (opção de quem publica). */
-export async function sendAnnouncementEmail(input: { tenantSlug: string; tenantName: string; to: string; name: string; title: string; body: string }) {
+export async function sendAnnouncementEmail(input: { tenantId: string; tenantSlug: string; tenantName: string; to: string; name: string; title: string; body: string }) {
   const url = tenantUrl(input.tenantSlug, "/");
   const body = escape(input.body).replace(/\n/g, "<br>");
-  await sendEmail({
+  await sendTenantEmail(input.tenantId, {
     to: input.to,
     subject: `${input.tenantName}: ${input.title}`,
     html: layout(input.tenantName, `<p>Olá, ${escape(input.name.split(" ")[0])}.</p><p><b>${escape(input.title)}</b></p><p>${body}</p><p><a href="${url}">Abrir a plataforma</a></p>`),

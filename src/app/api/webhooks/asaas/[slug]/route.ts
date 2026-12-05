@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { safeEqual } from "@/lib/crypto";
 import { withContext } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
+import { sendTenantEmail } from "@/lib/tenant-email";
 import { applyAsaasEvent, type AsaasWebhook } from "@/lib/services/payments";
 import { resolveTenant } from "@/lib/tenant";
 import { tenantUrl } from "@/lib/urls";
@@ -31,7 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const outcome = await withContext({ tenantId: tenant.id }, (c) => applyAsaasEvent(c, tenant.id, body));
   if (outcome.released) {
     // E-mail é cortesia: se falhar, o acesso já foi liberado e o webhook deve responder 200.
-    await sendEmail({
+    await sendTenantEmail(tenant.id, {
       to: outcome.released.email,
       subject: "Pagamento confirmado, acesso liberado",
       fromName: tenant.name,

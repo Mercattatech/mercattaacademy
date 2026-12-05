@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { Brand } from "./branding";
 import { pool, withContext } from "./db";
 
 export type PublicTenant = {
@@ -6,14 +7,14 @@ export type PublicTenant = {
   slug: string;
   name: string;
   status: "active" | "suspended";
-  brand: { primary?: string; logoUrl?: string };
+  brand: Brand;
   links: Record<string, string>;
 };
 
 export type Labels = Record<"program" | "cohort" | "module" | "lesson", { singular: string; plural: string }>;
 
 const DEFAULT_LABELS: Labels = {
-  program: { singular: "Pós-graduação", plural: "Pós-graduações" },
+  program: { singular: "Curso", plural: "Cursos" },
   cohort: { singular: "Turma", plural: "Turmas" },
   module: { singular: "Módulo", plural: "Módulos" },
   lesson: { singular: "Aula", plural: "Aulas" },

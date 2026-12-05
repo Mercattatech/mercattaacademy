@@ -1,11 +1,14 @@
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { BrandFields } from "@/components/brand-fields";
+import { SmtpFields } from "@/components/smtp-fields";
 import { btnOutline, btnPrimary, btnText, inputCls, PageHead, Tag, tableCls, tdCls, thCls, trCls } from "@/components/admin-ui";
 import { Icon } from "@/components/icon";
 import { withContext } from "@/lib/db";
 import { formatDay, formatMonth } from "@/lib/format";
 import { requireMaster } from "@/lib/guards";
 import { courseUsage } from "@/lib/services/academic";
+import { readSmtpSummary } from "@/lib/services/smtp";
 import { estimateBilling, formatBRL } from "@/lib/services/billing";
 import { tenantPath } from "@/lib/urls";
 import {
@@ -13,6 +16,7 @@ import {
   markInvoicePaidAction,
   resendAdminInviteAction,
   setStatusAction,
+  testSmtpAction,
   updateTenantAction,
 } from "../actions";
 import { INVOICE, rootDomain, STAGE, stageOf, type InvoiceState } from "../data";
@@ -26,9 +30,9 @@ const sectionDetails = "group rounded-2xl border border-line bg-surface";
 const summaryCls = "flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 [&::-webkit-details-marker]:hidden";
 
 /** Detalhe da instituição no master (protótipo): resumo e cobranças à esquerda, recursos e situação à direita. */
-export default async function MasterTenantPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ criada?: string }> }) {
+export default async function MasterTenantPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ criada?: string; email?: string }> }) {
   const { slug } = await params;
-  const { criada } = await searchParams;
+  const { criada, email } = await searchParams;
   const { userId } = await requireMaster(`/master/${slug}`);
 
   const data = await withContext({ userId, master: true }, async (c) => {
@@ -69,10 +73,12 @@ export default async function MasterTenantPage({ params, searchParams }: { param
         [tenant.id],
       )
     ).rows;
-    return { tenant, features, invoices, admins, pendingAdmins };
+    const smtp = await readSmtpSummary(c, tenant.id);
+    const plans = (await c.query<{ id: string; name: string }>("select id, name from plans where active or id = $1 order by price_per_course_cents", [tenant.plan_id])).rows;
+    return { tenant, features, invoices, admins, pendingAdmins, smtp, plans };
   });
   if (!data) notFound();
-  const { tenant, features, invoices, admins, pendingAdmins } = data;
+  const { tenant, features, invoices, admins, pendingAdmins, smtp, plans } = data;
 
   const usage = await withContext({ tenantId: tenant.id }, (c) => courseUsage(c));
   const estimate = estimateBilling(tenant, usage);
@@ -97,6 +103,11 @@ export default async function MasterTenantPage({ params, searchParams }: { param
       {criada && (
         <Notice tone="ok" title={`${tenant.name} cadastrada.`}>
           Enviamos o convite para <strong>{pendingAdmins[0]?.email ?? "o administrador"}</strong>. Enquanto ele não aceitar, a instituição fica em implantação.
+        </Notice>
+      )}
+      {criada && email === "falhou" && (
+        <Notice tone="warn" title="O convite não foi enviado.">
+          O servidor de e-mail da instituição recusou o envio. Confira o SMTP em Dados e marca e reenvie o convite ao administrador.
         </Notice>
       )}
       {suspended && (
@@ -263,8 +274,23 @@ export default async function MasterTenantPage({ params, searchParams }: { param
                 <input name="name" required defaultValue={tenant.name} className={inputCls} />
               </label>
               <label className={labelCls}>
-                Cor principal
-                <input name="primary" type="color" defaultValue={tenant.brand?.primary ?? "#1f4e79"} className={cx(inputCls, "p-1")} />
+                Plano
+                <select name="planId" required defaultValue={tenant.plan_id ?? ""} className={cx(inputCls, "px-2.5")}>
+                  {!tenant.plan_id && <option value="" disabled>Escolha um plano</option>}
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+                <span className="text-[13px] font-normal text-ink-subtle">Vale para as próximas cobranças. Os recursos ligados não mudam.</span>
+              </label>
+              <label className={labelCls}>
+                CNPJ ou CPF para cobrança
+                <input name="billingDocument" defaultValue={tenant.billing_document ?? ""} inputMode="numeric" autoComplete="off" placeholder="Somente números" className={inputCls} />
+                <span className="text-[13px] font-normal text-ink-subtle">Usado para emitir a cobrança da plataforma no Asaas.</span>
+              </label>
+              <label className={labelCls}>
+                E-mail de cobrança
+                <input name="billingEmail" type="email" defaultValue={tenant.billing_email ?? ""} autoComplete="off" placeholder="financeiro@instituicao.com.br" className={inputCls} />
               </label>
               <label className={labelCls}>
                 Site
@@ -274,8 +300,22 @@ export default async function MasterTenantPage({ params, searchParams }: { param
                 Instagram
                 <input name="instagram" type="url" defaultValue={tenant.links?.instagram ?? ""} placeholder="https://instagram.com/..." className={inputCls} />
               </label>
+              <div className="flex flex-col gap-4 border-t border-line pt-5 sm:col-span-2">
+                <h3 className="m-0 font-sans text-lg font-semibold">Identidade visual</h3>
+                <BrandFields initial={{ primary: tenant.brand?.primary, header: tenant.brand?.header, logoUrl: tenant.brand?.logoUrl }} name={tenant.name} />
+              </div>
+              <div className="flex flex-col gap-4 border-t border-line pt-5 sm:col-span-2">
+                <h3 className="m-0 font-sans text-lg font-semibold">E-mail da instituição (SMTP)</h3>
+                <SmtpFields initial={smtp} />
+              </div>
             </ActionForm>
           </div>
+          {smtp && (
+            <div className="flex flex-col gap-2 border-t border-line px-5 py-5">
+              <p className="m-0 text-sm text-ink-muted">Depois de salvar, confira se o servidor funciona: enviamos um e-mail de teste para você.</p>
+              <ActionForm action={testSmtpAction.bind(null, slug)} submitLabel="Enviar e-mail de teste" pendingLabel="Enviando..." submitClassName={cx(btnOutline, "self-start")} className="flex flex-col gap-2" />
+            </div>
+          )}
         </details>
 
         <details className={sectionDetails}>

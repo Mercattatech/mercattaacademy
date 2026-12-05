@@ -8,8 +8,12 @@ import { withContext } from "@/lib/db";
 import { sendAnnouncementEmail, sendEnrolledEmail, sendInviteEmail } from "@/lib/emails";
 import { postAnnouncement } from "@/lib/services/communication";
 import { staffForAction, type StaffContext } from "@/lib/guards";
-import { addModule, createCohortFromProgram, deleteModule, moveModule } from "@/lib/services/academic";
+import { addModule, createCohortFromProgram, deleteModule, moveModule, syncModuleToCohorts } from "@/lib/services/academic";
 import { audit } from "@/lib/services/audit";
+import { saveProgramSettings } from "@/lib/services/certificates";
+import { applyBrand, parseBrandForm } from "@/lib/services/branding";
+import { KIND_VALUES } from "@/lib/program-kinds";
+import { applyCover, parseCover, removeCover } from "@/lib/services/program-cover";
 import { parseStudentsCsv } from "@/lib/services/csv";
 import { enrollStudent } from "@/lib/services/enrollment";
 import { createInvite, type Role } from "@/lib/services/invites";
@@ -22,7 +26,6 @@ const base = (slug: string, path = "") => `/t/${slug}/admin${path}`;
 
 // ----------------------------------------------------------------- configurações
 const settingsSchema = z.object({
-  primary: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor no formato #1f4e79."),
   site: z.string().trim().url("Site inválido.").or(z.literal("")),
   instagram: z.string().trim().url("Link do Instagram inválido.").or(z.literal("")),
   program_s: z.string().trim().min(2), program_p: z.string().trim().min(2),
@@ -36,11 +39,13 @@ export async function saveSettingsAction(slug: string, _: ActionState, form: For
   if ("error" in s) return s;
   const parsed = settingsSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message || "Preencha todos os nomes (mínimo 2 letras)." };
+  const brand = await parseBrandForm(form);
+  if ("error" in brand) return brand;
   const d = parsed.data;
   await withContext(ctxOf(s), async (c) => {
-    await c.query(`update tenants set brand = brand || $2::jsonb, links = $3::jsonb, updated_at = now() where id = $1`, [
+    await applyBrand(c, s.tenant, brand.value);
+    await c.query(`update tenants set links = $2::jsonb, updated_at = now() where id = $1`, [
       s.tenant.id,
-      { primary: d.primary },
       Object.fromEntries(Object.entries({ site: d.site, instagram: d.instagram }).filter(([, v]) => v)),
     ]);
     for (const key of ["program", "cohort", "module", "lesson"] as const) {
@@ -72,7 +77,7 @@ export async function inviteStaffAction(slug: string, _: ActionState, form: Form
   const { token } = await withContext(ctxOf(s), (c) =>
     createInvite(c, { tenantId: s.tenant.id, email: parsed.data.email, name: parsed.data.name, role: parsed.data.role, createdBy: s.userId }),
   );
-  const sent = await sendInviteEmail({ tenantSlug: slug, tenantName: s.tenant.name, email: parsed.data.email, name: parsed.data.name, role: parsed.data.role, token });
+  const sent = await sendInviteEmail({ tenantId: s.tenant.id, tenantSlug: slug, tenantName: s.tenant.name, email: parsed.data.email, name: parsed.data.name, role: parsed.data.role, token });
   revalidatePath(base(slug, "/equipe"));
   return sent.delivered
     ? { ok: `Convite enviado para ${parsed.data.email}.` }
@@ -116,7 +121,7 @@ export async function createAnnouncementAction(slug: string, _: ActionState, for
   if (form.get("email") === "on") {
     for (const r of out.recipients) {
       try {
-        await sendAnnouncementEmail({ tenantSlug: slug, tenantName: s.tenant.name, to: r.email, name: r.name, title: parsed.data.title, body: parsed.data.body });
+        await sendAnnouncementEmail({ tenantId: s.tenant.id, tenantSlug: slug, tenantName: s.tenant.name, to: r.email, name: r.name, title: parsed.data.title, body: parsed.data.body });
         emailed++;
       } catch { /* um e-mail com falha não derruba o aviso */ }
     }
@@ -138,6 +143,8 @@ const programSchema = z.object({
   description: z.string().trim().max(4000).default(""),
   workloadHours: optionalInt,
   status: z.enum(["draft", "published", "archived"]).default("draft"),
+  kind: z.enum(KIND_VALUES).default("pos_graduacao"),
+  access: z.enum(["free", "paid"]).default("paid"),
   summary: z.string().trim().max(400).default(""),
   priceReais: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(String(v).replace(/\./g, "").replace(",", "."))),
@@ -155,12 +162,21 @@ export async function createProgramAction(slug: string, _: ActionState, form: Fo
   if ("error" in s) return s;
   const parsed = programSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const id = await withContext(ctxOf(s), async (c) =>
-    (await c.query<{ id: string }>(
-      "insert into programs (tenant_id, name, description, workload_hours, status) values ($1, $2, $3, $4, 'draft') returning id",
-      [s.tenant.id, parsed.data.name, parsed.data.description, parsed.data.workloadHours],
-    )).rows[0].id,
-  );
+  const cover = await parseCover(form);
+  if ("error" in cover) return cover;
+  const d = parsed.data;
+  const free = d.access === "free";
+  const id = await withContext(ctxOf(s), async (c) => {
+    const programId = (
+      await c.query<{ id: string }>(
+        `insert into programs (tenant_id, name, description, summary, workload_hours, status, kind, access, price_cents, max_installments)
+         values ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9) returning id`,
+        [s.tenant.id, d.name, d.description, d.summary, d.workloadHours, d.kind, d.access, free || d.priceReais == null ? null : Math.round(d.priceReais * 100), free ? 1 : d.maxInstallments],
+      )
+    ).rows[0].id;
+    if (cover.value) await applyCover(c, s.tenant.id, programId, cover.value);
+    return programId;
+  });
   redirect(base(slug, `/cursos/${id}`));
 }
 
@@ -169,18 +185,44 @@ export async function updateProgramAction(slug: string, programId: string, _: Ac
   if ("error" in s) return s;
   const parsed = programSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  await withContext(ctxOf(s), (c) =>
-    c.query(
+  const cover = await parseCover(form);
+  if ("error" in cover) return cover;
+  const d = parsed.data;
+  const free = d.access === "free";
+  await withContext(ctxOf(s), async (c) => {
+    await c.query(
       `update programs set name = $2, description = $3, workload_hours = $4, status = $5,
-              summary = $6, price_cents = $7, payment_note = $8, max_installments = $9, min_attendance_percent = $10, min_grade = $11, min_frequency_percent = $12, updated_at = now() where id = $1`,
+              summary = $6, price_cents = $7, payment_note = $8, max_installments = $9, min_attendance_percent = $10, min_grade = $11, min_frequency_percent = $12,
+              kind = $13, access = $14, updated_at = now() where id = $1`,
       [
-        programId, parsed.data.name, parsed.data.description, parsed.data.workloadHours, parsed.data.status,
-        parsed.data.summary, parsed.data.priceReais == null ? null : Math.round(parsed.data.priceReais * 100), parsed.data.paymentNote, parsed.data.maxInstallments, parsed.data.minAttendancePercent, parsed.data.minGrade, parsed.data.minFrequencyPercent,
+        programId, d.name, d.description, d.workloadHours, d.status,
+        d.summary, free || d.priceReais == null ? null : Math.round(d.priceReais * 100), d.paymentNote, free ? 1 : d.maxInstallments, d.minAttendancePercent, d.minGrade, d.minFrequencyPercent,
+        d.kind, d.access,
       ],
-    ),
-  );
+    );
+    if (cover.value) await applyCover(c, s.tenant.id, programId, cover.value);
+    else if (form.get("removeCover") === "1") await removeCover(c, programId);
+  });
   revalidatePath(base(slug), "layout");
   return { ok: "Curso salvo." };
+}
+
+const certSchema = z.object({
+  signerName: z.string().trim().max(120),
+  signerTitle: z.string().trim().max(120),
+  footerText: z.string().trim().max(140, "O rodapé pode ter até 140 caracteres."),
+});
+
+/** Assinatura e rodapé do certificado deste curso (vale no lugar do padrão da instituição). */
+export async function saveProgramCertificateAction(slug: string, programId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const s = await staffForAction(slug, ["coordenacao"]);
+  if ("error" in s) return s;
+  const parsed = certSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (parsed.data.signerTitle && !parsed.data.signerName) return { error: "Informe o nome de quem assina." };
+  await withContext(ctxOf(s), (c) => saveProgramSettings(c, s.tenant.id, programId, parsed.data));
+  revalidatePath(base(slug, `/cursos/${programId}`));
+  return { ok: "Salvo. Vale para os próximos certificados deste curso." };
 }
 
 const moduleSchema = z.object({
@@ -197,7 +239,7 @@ export async function addModuleAction(slug: string, programId: string, _: Action
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   await withContext(ctxOf(s), (c) => addModule(c, { tenantId: s.tenant.id, programId, ...parsed.data }));
   revalidatePath(base(slug, `/cursos/${programId}`));
-  return { ok: "Módulo adicionado à grade." };
+  return { ok: "Módulo criado." };
 }
 
 export async function updateModuleAction(slug: string, programId: string, moduleId: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -205,11 +247,12 @@ export async function updateModuleAction(slug: string, programId: string, module
   if ("error" in s) return s;
   const parsed = moduleSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  await withContext(ctxOf(s), (c) =>
-    c.query("update program_modules set name = $2, syllabus = $3, workload_hours = $4, default_teacher_id = $5 where id = $1", [
+  await withContext(ctxOf(s), async (c) => {
+    await c.query("update program_modules set name = $2, syllabus = $3, workload_hours = $4, default_teacher_id = $5 where id = $1", [
       moduleId, parsed.data.name, parsed.data.syllabus, parsed.data.workloadHours, parsed.data.defaultTeacherId,
-    ]),
-  );
+    ]);
+    await syncModuleToCohorts(c, moduleId);
+  });
   revalidatePath(base(slug, `/cursos/${programId}`));
   return { ok: "Módulo salvo." };
 }
@@ -226,7 +269,13 @@ export async function deleteModuleAction(slug: string, programId: string, module
   if ("error" in s) return;
   const files = await withContext(ctxOf(s), async (c) => {
     // Os vídeos do módulo somem do banco junto com ele; apaga também os arquivos.
-    const keys = (await c.query<{ storage_key: string }>("select storage_key from module_videos where module_id = $1", [moduleId])).rows.map((r) => r.storage_key);
+    const keys = (
+      await c.query<{ storage_key: string }>(
+        `select storage_key from module_videos where module_id = $1 and storage_key is not null
+         union all select vm.storage_key from video_materials vm join module_videos v on v.tenant_id = vm.tenant_id and v.id = vm.video_id where v.module_id = $1`,
+        [moduleId],
+      )
+    ).rows.map((r) => r.storage_key);
     await deleteModule(c, moduleId);
     return keys;
   });
@@ -249,8 +298,10 @@ export async function createCohortAction(slug: string, programId: string, _: Act
   const parsed = cohortSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (parsed.data.startsOn && parsed.data.endsOn && parsed.data.endsOn < parsed.data.startsOn) return { error: "O fim vem antes do início." };
-  const id = await withContext(ctxOf(s), (c) => createCohortFromProgram(c, { tenantId: s.tenant.id, programId, ...parsed.data }));
-  redirect(base(slug, `/turmas/${id}`));
+  await withContext(ctxOf(s), (c) => createCohortFromProgram(c, { tenantId: s.tenant.id, programId, ...parsed.data }));
+  // Só salva a turma: o fluxo continua na estrutura do curso (turma, depois módulos).
+  revalidatePath(base(slug, `/cursos/${programId}`));
+  return { ok: "Turma criada. Agora cadastre os módulos do curso." };
 }
 
 export async function updateCohortAction(slug: string, cohortId: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -294,12 +345,12 @@ async function cohortInfo(s: StaffContext, cohortId: string) {
 async function notify(slug: string, s: StaffContext, cohortName: string, result: Awaited<ReturnType<typeof enrollStudent>>) {
   if (result.kind === "enrolled") {
     if (!result.alreadyEnrolled) {
-      await sendEnrolledEmail({ tenantSlug: slug, tenantName: s.tenant.name, email: result.email, name: result.name, cohortName });
+      await sendEnrolledEmail({ tenantId: s.tenant.id, tenantSlug: slug, tenantName: s.tenant.name, email: result.email, name: result.name, cohortName });
     }
     return null;
   }
   const sent = await sendInviteEmail({
-    tenantSlug: slug, tenantName: s.tenant.name, email: result.email, name: result.name, role: "aluno" as Role, token: result.token, cohortName,
+    tenantId: s.tenant.id, tenantSlug: slug, tenantName: s.tenant.name, email: result.email, name: result.name, role: "aluno" as Role, token: result.token, cohortName,
   });
   return sent.delivered ? null : sent.url;
 }

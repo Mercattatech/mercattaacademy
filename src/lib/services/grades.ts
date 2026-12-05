@@ -83,13 +83,22 @@ export async function canGradeModule(c: PoolClient, roles: string[], userId: str
 export type AssessmentInput = { title: string; weight: number; maxScore: number; dueOn: string | null };
 
 export async function createAssessment(
-  c: PoolClient, input: AssessmentInput & { tenantId: string; cohortModuleId: string; actorId: string },
+  c: PoolClient,
+  input: AssessmentInput & { tenantId: string; cohortModuleId: string; actorId: string; /** Aula gravada ou ao vivo após a qual a prova aparece. Sem nenhuma: fim do módulo. */ afterVideoId?: string | null; afterLessonId?: string | null },
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const mod = (await c.query<{ cohort_id: string }>("select cohort_id from cohort_modules where id = $1", [input.cohortModuleId])).rows[0];
+  const mod = (await c.query<{ cohort_id: string; program_module_id: string | null }>("select cohort_id, program_module_id from cohort_modules where id = $1", [input.cohortModuleId])).rows[0];
   if (!mod) return { ok: false, error: "Módulo não encontrado." };
+  // A aula escolhida precisa ser deste módulo: o vídeo do módulo do curso, ou a aula ao vivo desta turma.
+  if (input.afterVideoId && !(await c.query("select 1 from module_videos where id = $1 and module_id = $2", [input.afterVideoId, mod.program_module_id])).rowCount) {
+    return { ok: false, error: "Essa aula gravada não é deste módulo." };
+  }
+  if (input.afterLessonId && !(await c.query("select 1 from lessons where id = $1 and cohort_module_id = $2", [input.afterLessonId, input.cohortModuleId])).rowCount) {
+    return { ok: false, error: "Essa aula ao vivo não é deste módulo nesta turma." };
+  }
   const { rows } = await c.query<{ id: string }>(
-    `insert into assessments (tenant_id, cohort_id, cohort_module_id, title, weight, max_score, due_on, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-    [input.tenantId, mod.cohort_id, input.cohortModuleId, input.title, input.weight, input.maxScore, input.dueOn, input.actorId],
+    `insert into assessments (tenant_id, cohort_id, cohort_module_id, title, weight, max_score, due_on, created_by, after_video_id, after_lesson_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+    [input.tenantId, mod.cohort_id, input.cohortModuleId, input.title, input.weight, input.maxScore, input.dueOn, input.actorId, input.afterVideoId ?? null, input.afterLessonId ?? null],
   );
   await audit(c, { tenantId: input.tenantId, actorUserId: input.actorId, action: "assessment_created", entity: "assessment", entityId: rows[0].id });
   return { ok: true, id: rows[0].id };

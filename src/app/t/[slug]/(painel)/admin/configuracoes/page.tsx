@@ -2,9 +2,8 @@ import { ActionForm } from "@/components/action-form";
 import { btnPrimary, inputCls, labelCls, PageHead } from "@/components/admin-ui";
 import { requireStaff } from "@/lib/guards";
 import { getLabels } from "@/lib/tenant";
-import { TenantLogo } from "../../../_shell/shells";
 import { saveSettingsAction } from "../actions";
-import { BrandColor } from "./brand-color";
+import { BrandFields } from "@/components/brand-fields";
 import { cx } from "@/components/ui";
 
 const LABEL_ROWS = [
@@ -18,7 +17,7 @@ const section = "flex flex-col gap-4 border-t border-line pt-5";
 const h2 = "m-0 font-sans text-lg font-semibold";
 const help = "mt-1 mb-0 text-sm text-ink-muted";
 
-/** Configurações (protótipo): logo, cor principal, nomes usados e endereço. */
+/** Configurações: identidade visual (logo e cores), nomes usados, links e endereço. */
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const ctx = await requireStaff(slug, ["admin"], `/t/${slug}/admin/configuracoes`);
@@ -29,22 +28,12 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
     <div className="flex max-w-[760px] flex-col gap-8">
       <PageHead title="Configurações" sub="Identidade e nomes que alunos e equipe veem." />
       <ActionForm action={saveSettingsAction.bind(null, slug)} submitLabel="Salvar alterações" submitClassName={cx(btnPrimary, "self-start")} className="flex flex-col gap-8">
-        <section aria-labelledby="logo" className={section}>
-          <h2 id="logo" className={h2}>Logo</h2>
-          <div className="flex flex-wrap items-center gap-5">
-            <span className="rounded-xl border border-line bg-surface px-4 py-3">
-              <TenantLogo tenant={ctx.tenant} className="h-14" />
-            </span>
-            <span className="max-w-[40ch] text-[13px] text-ink-subtle">Para trocar o logo, envie o arquivo (PNG ou SVG com fundo transparente) para o suporte da plataforma.</span>
-          </div>
-        </section>
-
-        <section aria-labelledby="cor" className={section}>
+        <section aria-labelledby="marca" className={section}>
           <div>
-            <h2 id="cor" className={h2}>Cor principal</h2>
-            <p className={help}>Usada em botões, links e item ativo do menu. O resto da interface fica neutro.</p>
+            <h2 id="marca" className={h2}>Identidade visual</h2>
+            <p className={help}>Logo e cores aplicados ao site, ao login e aos painéis da sua instituição.</p>
           </div>
-          <BrandColor initial={ctx.tenant.brand.primary ?? "#7B4F72"} />
+          <BrandFields initial={{ primary: ctx.tenant.brand.primary, header: ctx.tenant.brand.header, logoUrl: ctx.tenant.brand.logoUrl }} name={ctx.tenant.name} />
         </section>
 
         <section aria-labelledby="nomes" className={section}>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/action-form";
 import { withContext } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
+import { sendTenantEmail } from "@/lib/tenant-email";
 import { staffForAction } from "@/lib/guards";
 import { audit } from "@/lib/services/audit";
 import { approveDocument, notify, rejectDocument } from "@/lib/services/documents";
@@ -26,7 +26,7 @@ export async function rejectDocumentAction(slug: string, documentId: string, _: 
   if (!rejected) return { error: "Este documento já foi recusado ou não existe mais." };
   await deleteFile(rejected.storageKey);
 
-  await sendEmail({
+  await sendTenantEmail(s.tenant.id, {
     to: rejected.studentEmail,
     subject: `Documento recusado: ${rejected.documentName}`,
     fromName: s.tenant.name,

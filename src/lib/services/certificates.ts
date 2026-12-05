@@ -25,6 +25,21 @@ export async function getSettings(c: PoolClient) {
   return r ?? { signer_name: "", signer_title: "", footer_text: "" };
 }
 
+type Settings = { signer_name: string; signer_title: string; footer_text: string };
+
+/** Assinatura própria do curso; vazia = vale a da instituição. */
+export async function getProgramSettings(c: PoolClient, programId: string): Promise<Settings | null> {
+  return (await c.query<Settings>("select signer_name, signer_title, footer_text from program_certificate_settings where program_id = $1", [programId])).rows[0] ?? null;
+}
+
+export async function saveProgramSettings(c: PoolClient, tenantId: string, programId: string, s: { signerName: string; signerTitle: string; footerText: string }) {
+  await c.query(
+    `insert into program_certificate_settings (tenant_id, program_id, signer_name, signer_title, footer_text) values ($1, $2, $3, $4, $5)
+     on conflict (program_id) do update set signer_name = excluded.signer_name, signer_title = excluded.signer_title, footer_text = excluded.footer_text`,
+    [tenantId, programId, s.signerName, s.signerTitle, s.footerText],
+  );
+}
+
 export async function saveSettings(c: PoolClient, tenantId: string, s: { signerName: string; signerTitle: string; footerText: string }) {
   await c.query(
     `insert into certificate_settings (tenant_id, signer_name, signer_title, footer_text) values ($1, $2, $3, $4)
@@ -42,12 +57,14 @@ export async function issueCertificate(
   // Qualquer certificado já emitido (mesmo anulado) impede nova emissão automática: anular é decisão da equipe.
   const cur = (await c.query<{ id: string }>("select id from certificates where enrollment_id = $1 order by revoked_at is not null limit 1", [input.enrollmentId])).rows[0];
   if (cur) return { created: false, id: cur.id };
-  const d = (await c.query<{ user_id: string; student: string; program: string; cohort: string; starts_on: string | null; ends_on: string | null; hours: number | null }>(
-    `select e.user_id, u.name as student, p.name as program, co.name as cohort, co.starts_on::text, co.ends_on::text,
+  const d = (await c.query<{ program_id: string; user_id: string; student: string; program: string; cohort: string; starts_on: string | null; ends_on: string | null; hours: number | null }>(
+    `select p.id as program_id, e.user_id, u.name as student, p.name as program, co.name as cohort, co.starts_on::text, co.ends_on::text,
             coalesce(p.workload_hours, (select sum(workload_hours)::int from cohort_modules where cohort_id = co.id)) as hours
      from enrollments e join "user" u on u.id = e.user_id join cohorts co on co.tenant_id = e.tenant_id and co.id = e.cohort_id
      join programs p on p.tenant_id = co.tenant_id and p.id = co.program_id where e.id = $1`, [input.enrollmentId])).rows[0];
-  const settings = await getSettings(c);
+  // A assinatura do curso, se definida, vale no lugar da padrão da instituição.
+  const own = await getProgramSettings(c, d.program_id);
+  const settings = own && own.signer_name ? own : await getSettings(c);
   const period = d.starts_on && d.ends_on ? `de ${formatDay(d.starts_on)} a ${formatDay(d.ends_on)}` : "";
   const { rows } = await c.query<{ id: string }>(
     `insert into certificates (tenant_id, enrollment_id, code, student_name, program_name, cohort_name, period_text, workload_hours, final_grade, frequency_percent, signer_name, signer_title, footer_text)

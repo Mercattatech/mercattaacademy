@@ -11,7 +11,7 @@ export function TenantLogo({ tenant, className = "h-10" }: { tenant: PublicTenan
     // eslint-disable-next-line @next/next/no-img-element
     <img src={tenant.brand.logoUrl} alt={tenant.name} className={`w-auto ${className}`} />
   ) : (
-    <span className="font-display text-xl font-semibold text-ink">{tenant.name}</span>
+    <span className="font-display text-xl font-semibold">{tenant.name}</span>
   );
 }
 
@@ -72,18 +72,18 @@ export function SiteShell({
     tenant.links.instagram ? { href: tenant.links.instagram, label: "Instagram" } : null,
     tenant.links.whatsapp ? { href: tenant.links.whatsapp, label: "WhatsApp" } : null,
   ].filter((l): l is { href: string; label: string } => !!l);
-  const navCls = "inline-flex h-11 items-center rounded-[10px] px-3 text-[15px] no-underline hover:bg-sunken";
+  const navCls = "inline-flex h-11 items-center rounded-[10px] px-3 text-[15px] no-underline hover:bg-black/10";
   return (
     <div className="flex min-h-dvh flex-col bg-surface">
-      <header className="sticky top-0 z-20 border-b border-line bg-surface">
+      <header className="sticky top-0 z-20 border-b border-line bg-header text-on-header">
         <div className="mx-auto flex h-[72px] max-w-[1120px] items-center gap-6 px-4 sm:px-8">
           <a href={`/t/${slug}`} aria-label={`${tenant.name}, início`} className="flex shrink-0 items-center no-underline">
             <TenantLogo tenant={tenant} className="h-11" />
           </a>
           <nav aria-label="Principal" className="ml-4 hidden gap-1 md:flex">
-            <a href={`/t/${slug}`} className={`${navCls} font-semibold text-ink hover:text-ink`}>{programsLabel}</a>
+            <a href={`/t/${slug}`} className={`${navCls} font-semibold text-on-header hover:text-on-header`}>{programsLabel}</a>
             {tenant.links.site && (
-              <a href={tenant.links.site} target="_blank" rel="noopener noreferrer" className={`${navCls} font-medium text-ink-muted hover:text-ink`}>
+              <a href={tenant.links.site} target="_blank" rel="noopener noreferrer" className={`${navCls} font-medium text-on-header opacity-80 hover:text-on-header hover:opacity-100`}>
                 Site da instituição
               </a>
             )}

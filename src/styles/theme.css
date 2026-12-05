@@ -21,6 +21,10 @@
   --color-brand-ink: color-mix(in oklch, var(--color-brand) 78%, black);
   --color-on-brand: #FFFFFF;
 
+  /* Cabeçalhos (site público e barra superior do painel): branco, a menos que a instituição defina outra cor */
+  --color-header: #FFFFFF;
+  --color-on-header: #16171A;
+
   /* Estados */
   --color-success: #1E7A4C;
   --color-success-soft: #E8F4EC;
@@ -61,4 +65,4 @@
 }
 [data-theme="bressane"] { --color-brand: #7B4F72; }
 [data-theme="aurora"]   { --color-brand: #1E5F74; }
-[data-theme="ssd"]      { --color-brand: #2E4A7D; } /* painel master da plataforma */
+[data-theme="ssd"]      { --color-brand: #00804A; } /* Mercatta Academy (painel master): verde da marca, escurecido para dar contraste 4,5:1 com texto branco */

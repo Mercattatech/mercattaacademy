@@ -1,9 +1,11 @@
+import { MercattaLogo } from "@/components/mercatta-logo";
 import { PanelShell, type NavGroup } from "@/components/panel-shell";
 import { withContext } from "@/lib/db";
 import { requireMaster } from "@/lib/guards";
+import { PLATFORM_NAME } from "@/lib/platform";
 import { masterAlerts } from "./data";
 
-/** Painel master (protótipo, aba Painel master): mesma casca do painel da instituição, na cor da plataforma. */
+/** Painel master: mesma casca do painel da instituição, com a identidade da Mercatta Academy. */
 export default async function MasterLayout({ children }: { children: React.ReactNode }) {
   const { userId, name } = await requireMaster();
   const alerts = (await withContext({ userId, master: true }, (c) => masterAlerts(c))).length;
@@ -17,12 +19,9 @@ export default async function MasterLayout({ children }: { children: React.React
         { href: "/instituicoes", label: "Instituições", icon: "building", also: ["/nova"], fallback: true },
         { href: "/planos", label: "Planos e recursos", icon: "toggle" },
         { href: "/cobrancas", label: "Cobranças", icon: "receipt" },
-        { href: "/design-system", label: "Sistema de design", icon: "palette" },
       ],
     },
   ];
-
-  const mark = <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-ink font-display text-sm font-bold tracking-[.02em] text-white">SSD</span>;
 
   return (
     <div data-theme="ssd">
@@ -31,19 +30,16 @@ export default async function MasterLayout({ children }: { children: React.React
         storageKey="master-nav-collapsed"
         groups={groups}
         brand={
-          <span className="flex items-center gap-2.5">
-            {mark}
-            <span className="flex flex-col leading-tight">
-              <span className="font-display text-base font-bold">Plataforma de Cursos</span>
-              <span className="text-xs font-semibold text-ink-subtle">Master</span>
-            </span>
+          <span className="flex flex-col gap-1">
+            <MercattaLogo />
+            <span className="px-1 text-xs font-semibold text-ink-subtle">Painel master</span>
           </span>
         }
-        brandShort={mark}
+        brandShort={<MercattaLogo variant="mark" />}
         search={{ action: "/master/instituicoes", name: "q", label: "Buscar instituição", placeholder: "Buscar instituição ou endereço" }}
         userName={name}
         initials={initials}
-        roleLabel="Plataforma de Cursos"
+        roleLabel={`${PLATFORM_NAME} · Master`}
         maxWidth="max-w-[1160px]"
       >
         {children}

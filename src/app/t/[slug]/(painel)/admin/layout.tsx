@@ -41,11 +41,13 @@ export default async function AdminLayout({ children, params }: { children: Reac
         { href: "/cursos", label: labels.program.plural, icon: "school" },
         ...item(has("secretaria", "financeiro"), "/inscricoes", "Inscrições", "howToReg"),
         ...item(has("secretaria"), "/documentos", "Documentos", "file"),
-        ...item(has("coordenacao", "professor"), "/aulas", labels.lesson.plural, "calendar"),
-        ...item(has("coordenacao", "professor"), "/avaliacoes", "Avaliações", "grading"),
+        // As aulas ficam dentro de cada módulo do curso. Só o professor, que não vê a grade, mantém a lista das suas.
+        ...item(!has("coordenacao") && has("professor"), "/aulas", `Minhas ${labels.lesson.plural.toLowerCase()}`, "calendar"),
+        // Provas e notas ficam dentro do módulo do curso; o professor, que não vê a grade, mantém atalho.
+        ...item(!has("coordenacao") && has("professor"), "/avaliacoes", "Minhas avaliações", "grading"),
         ...item(has("coordenacao", "secretaria", "professor"), "/notas", "Notas e frequência", "assignment"),
-        ...item(has("coordenacao", "professor"), "/professores", "Professores", "teachers"),
-        ...item(has("secretaria"), "/certificados", "Certificados", "award"),
+        // Professores e certificados são configurados em cada curso. A secretaria, que não vê a grade, mantém a lista de emitidos.
+        ...item(!has("coordenacao") && has("secretaria"), "/certificados", "Certificados", "award"),
       ],
     },
     { title: "Financeiro", items: item(has("secretaria", "financeiro"), "/pagamentos", "Pagamentos", "payments") },

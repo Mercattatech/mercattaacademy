@@ -168,13 +168,13 @@ export function PanelShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface pr-4 pl-3 md:pr-5">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-header text-on-header pr-4 pl-3 md:pr-5">
           <button
             type="button"
             onClick={toggle}
             aria-label={drawer ? "Fechar menu" : collapsed ? "Abrir menu" : "Recolher menu"}
             aria-expanded={drawer || !collapsed}
-            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] text-ink-muted hover:bg-sunken"
+            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] text-on-header hover:bg-black/10"
           >
             <Icon name="sidebar" />
           </button>
@@ -195,7 +195,7 @@ export function PanelShell({
             <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-ink">{initials}</span>
             <span className="hidden flex-col leading-tight lg:flex">
               <span className="text-sm font-semibold">{userName}</span>
-              <span className="text-[13px] text-ink-subtle">{roleLabel}</span>
+              <span className="text-[13px] opacity-75">{roleLabel}</span>
             </span>
           </div>
         </header>

@@ -5,8 +5,8 @@ import "@fontsource-variable/instrument-sans/index.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "pos-saas",
-  description: "Plataforma de pós-graduação e cursos",
+  title: "Mercatta Academy",
+  description: "Central de Cursos Mercatta Academy",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -27,7 +27,7 @@ export async function createTenant(
   await c.query(`insert into subscriptions (tenant_id, plan_id) values ($1, $2)`, [tenantId, input.planId]);
   await c.query(
     `insert into tenant_labels (tenant_id, label_key, singular, plural) values
-       ($1, 'program', 'Pós-graduação', 'Pós-graduações'),
+       ($1, 'program', 'Curso', 'Cursos'),
        ($1, 'cohort', 'Turma', 'Turmas'),
        ($1, 'module', 'Módulo', 'Módulos'),
        ($1, 'lesson', 'Aula', 'Aulas')`,
@@ -36,6 +36,12 @@ export async function createTenant(
   await c.query(
     `insert into tenant_features (tenant_id, feature_key, enabled) select $1, key, false from features where kind = 'optional'`,
     [tenantId],
+  );
+  // Recursos opcionais que o plano já inclui começam ligados.
+  await c.query(
+    `update tenant_features set enabled = true, updated_at = now()
+     where tenant_id = $1 and feature_key in (select feature_key from plan_features where plan_id = $2)`,
+    [tenantId, input.planId],
   );
   await c.query(`select app.seed_document_types($1)`, [tenantId]);
   const invite = await createInvite(c, {

@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import type { PublicTenant } from "@/lib/tenant";
+import { brandStyle } from "@/lib/branding";
 import { btn, Notice, Spinner } from "./ui";
 import { Icon, type IconName } from "./icon";
+import { MercattaLogo } from "./mercatta-logo";
+import { PLATFORM_NAME, PLATFORM_TITLE } from "@/lib/platform";
 
 /**
  * Moldura das telas de acesso (protótipo, aba Login e cadastro):
@@ -10,7 +13,7 @@ import { Icon, type IconName } from "./icon";
  * Vindo de uma instituição, usa o logo e a cor dela; senão, a marca da plataforma.
  */
 export function AuthShell({ tenant, children }: { tenant?: PublicTenant | null; children: ReactNode }) {
-  const style = tenant?.brand.primary ? ({ "--color-brand": tenant.brand.primary } as React.CSSProperties) : undefined;
+  const style = brandStyle(tenant?.brand);
   return (
     <div style={style} data-theme={tenant ? "tenant" : "ssd"} className="flex min-h-dvh bg-surface">
       <div className="flex min-w-0 flex-[1_1_50%] flex-col">
@@ -25,10 +28,7 @@ export function AuthShell({ tenant, children }: { tenant?: PublicTenant | null; 
               )}
             </a>
           ) : (
-            <span className="inline-flex items-center gap-2.5">
-              <span className="flex size-11 items-center justify-center rounded-[12px] bg-ink font-display text-sm font-bold text-white">SSD</span>
-              <span className="font-display text-base font-bold">Plataforma de Cursos</span>
-            </span>
+            <MercattaLogo />
           )}
         </div>
         <main className="flex flex-1 items-center justify-center px-6 pt-8 pb-10 sm:px-12">
@@ -40,15 +40,15 @@ export function AuthShell({ tenant, children }: { tenant?: PublicTenant | null; 
               Privacidade
             </a>
           )}
-          <span>Plataforma de Cursos</span>
+          <span>{PLATFORM_NAME}</span>
         </footer>
       </div>
       <aside aria-hidden="true" className="hidden min-w-0 flex-[1_1_50%] p-4 lg:flex">
         <div className="relative flex flex-1 flex-col justify-end gap-2.5 overflow-hidden rounded-[24px] bg-brand p-10 text-on-brand">
           <span className="absolute -top-24 -right-24 size-80 rounded-full bg-white/10" />
           <span className="absolute top-40 -right-10 size-40 rounded-full bg-white/10" />
-          <span className="text-sm font-semibold opacity-80">{tenant ? "Área do aluno e da equipe" : "Plataforma de pós-graduação"}</span>
-          <span className="max-w-[14ch] font-display text-[44px] leading-[1.05] font-[650] tracking-[-0.02em]">{tenant ? tenant.name : "Plataforma de Cursos"}</span>
+          <span className="text-sm font-semibold opacity-80">{tenant ? "Área do aluno e da equipe" : "Bem-vindo à"}</span>
+          <span className="max-w-[16ch] font-display text-[44px] leading-[1.05] font-[650] tracking-[-0.02em]">{tenant ? tenant.name : PLATFORM_TITLE}</span>
         </div>
       </aside>
     </div>

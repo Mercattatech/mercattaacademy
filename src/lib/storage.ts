@@ -1,7 +1,6 @@
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -70,13 +69,8 @@ export async function deleteFile(key: string): Promise<void> {
   await rm(localPath(key), { force: true });
 }
 
-// ---------------------------------------------------------------- vídeos (arquivos grandes)
-// O vídeo NÃO passa pelo servidor do app: o navegador envia direto ao S3/MinIO por um link
-// assinado e temporário, e o aluno assiste por outro link assinado. Sem S3 (desenvolvimento),
-// o app grava e serve da pasta .storage.
-
-export const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
-export const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"] as const;
+// ---------------------------------------------------------------- vídeos antigos (só leitura)
+// Antes, vídeos eram enviados ao servidor. Não é mais possível enviar; isto só toca os que já existem.
 
 /** Endereço do S3 que o NAVEGADOR alcança. Por padrão é o mesmo do servidor (S3_ENDPOINT). */
 const publicEndpoint = () => process.env.S3_PUBLIC_ENDPOINT || process.env.S3_ENDPOINT;
@@ -95,12 +89,6 @@ function signingClient(): S3Client {
 }
 
 export const usesObjectStorage = s3Enabled;
-
-/** Link para o navegador enviar o arquivo (PUT). Null no modo local. */
-export async function presignUpload(key: string, contentType: string, expiresInSeconds = 6 * 3600): Promise<string | null> {
-  if (!s3Enabled()) return null;
-  return getSignedUrl(signingClient(), new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType }), { expiresIn: expiresInSeconds });
-}
 
 /** Link temporário para assistir (GET). Null no modo local. */
 export async function presignDownload(key: string, contentType: string, expiresInSeconds = 3600): Promise<string | null> {
@@ -134,23 +122,29 @@ export async function readRange(key: string, start: number, end: number): Promis
   return Readable.toWeb(createReadStream(localPath(key), { start, end })) as ReadableStream<Uint8Array>;
 }
 
-/** Só modo local (desenvolvimento): grava o corpo da requisição direto em disco. */
-export async function putStreamLocal(key: string, body: ReadableStream<Uint8Array>, maxBytes: number): Promise<number> {
-  if (s3Enabled()) throw new Error("Envio local desligado: use o S3.");
-  const path = localPath(key);
-  await mkdir(dirname(path), { recursive: true });
-  let total = 0;
-  const limited = Readable.fromWeb(body as import("node:stream/web").ReadableStream).on("data", (chunk: Buffer) => {
-    total += chunk.length;
-    if (total > maxBytes) limited.destroy(new Error("Arquivo grande demais"));
-  });
-  await pipeline(limited, createWriteStream(path));
-  return total;
-}
+// ---------------------------------------------------------------- materiais de apoio das aulas
+// Vídeo NÃO é guardado aqui: as aulas usam link externo (YouTube, Vimeo, Bunny). Só documentos.
 
-/** Confere pelos primeiros bytes se é mesmo um vídeo MP4/MOV ou WebM. */
-export function sniffVideo(head: Uint8Array): boolean {
-  const mp4 = head.length >= 12 && String.fromCharCode(head[4], head[5], head[6], head[7]) === "ftyp";
-  const webm = head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
-  return mp4 || webm;
+export const MAX_MATERIALS_PER_LESSON = 10;
+export type DocKind = { contentType: string; ext: "pdf" | "xls" | "xlsx" | "doc" | "docx" };
+
+const DOC_TYPES: Record<DocKind["ext"], string> = {
+  pdf: "application/pdf",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+/** Material de apoio: PDF, planilha (XLS/XLSX) ou texto (DOC/DOCX), conferido pelo conteúdo e pela extensão. */
+export function sniffDocument(bytes: Uint8Array, fileName: string): DocKind | null {
+  const ext = fileName.toLowerCase().split(".").pop() as DocKind["ext"] | undefined;
+  if (!ext || !(ext in DOC_TYPES)) return null;
+  const starts = (sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  const has = (needle: string) => Buffer.from(bytes).includes(needle);
+  const ok =
+    ext === "pdf" ? starts([0x25, 0x50, 0x44, 0x46, 0x2d])
+    : ext === "xls" || ext === "doc" ? starts([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+    : starts([0x50, 0x4b, 0x03, 0x04]) && has(ext === "xlsx" ? "xl/" : "word/");
+  return ok ? { contentType: DOC_TYPES[ext], ext } : null;
 }

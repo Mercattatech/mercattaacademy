@@ -8,6 +8,9 @@ export type ShowcaseProgram = {
   price_cents: number | null;
   payment_note: string;
   max_installments: number;
+  kind: string;
+  access: string;
+  cover_version: string | null;
   open_cohorts: number;
   /** Duração em meses da próxima turma aberta (início ao fim), quando as datas existem. */
   months: number | null;
@@ -26,7 +29,7 @@ const MONTHS = `(select round(extract(epoch from age(co.ends_on, co.starts_on)) 
 export async function listShowcase(tenantId: string): Promise<ShowcaseProgram[]> {
   return withContext({ tenantId }, async (c) =>
     (await c.query<ShowcaseProgram>(
-      `select p.id, p.name, p.summary, p.workload_hours, p.price_cents, p.payment_note, p.max_installments,
+      `select p.id, p.name, p.summary, p.workload_hours, p.price_cents, p.payment_note, p.max_installments, p.kind, p.access, p.cover_version::text,
               (select count(*)::int from cohorts co where co.program_id = p.id and ${OPEN_COHORT}) as open_cohorts,
               ${MONTHS} as months
        from programs p where p.status = 'published' order by p.name`,
@@ -46,7 +49,7 @@ export async function getShowcaseProgram(tenantId: string, programId: string): P
   return withContext({ tenantId }, async (c) => {
     const program = (
       await c.query<ShowcaseDetail["program"]>(
-        `select p.id, p.name, p.summary, p.description, p.workload_hours, p.price_cents, p.payment_note, p.max_installments,
+        `select p.id, p.name, p.summary, p.description, p.workload_hours, p.price_cents, p.payment_note, p.max_installments, p.kind, p.access, p.cover_version::text,
                 0 as open_cohorts, ${MONTHS} as months
          from programs p where p.id = $1 and p.status = 'published'`,
         [programId],

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { monthsText, priceParts } from "@/components/vitrine";
 import { shortDate } from "@/lib/format";
+import { kindLabel } from "@/lib/program-kinds";
+import { coverUrl } from "@/lib/services/program-cover";
 import { getShowcaseProgram } from "@/lib/services/showcase";
 import { getLabels, resolveTenant } from "@/lib/tenant";
 import { CohortPicker, type PickCohort } from "./cohort-picker";
@@ -45,8 +47,12 @@ export default async function ShowcaseProgramPage({ params }: { params: Promise<
 
       <div className="flex flex-wrap items-start gap-x-14 gap-y-10">
         <div className="flex min-w-0 flex-[1_1_560px] flex-col gap-9">
+          {program.cover_version && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={coverUrl(slug, programId, program.cover_version)!} alt="" className="aspect-[16/7] w-full rounded-2xl border border-line object-cover" />
+          )}
           <div className="flex flex-col gap-3.5">
-            <p className="m-0 text-sm font-semibold text-brand-ink">{labels.program.singular} · {tenant.name}</p>
+            <p className="m-0 text-sm font-semibold text-brand-ink">{kindLabel(program.kind)} · {tenant.name}</p>
             <h1 className="m-0 font-display text-[34px] leading-[1.06] font-[650] tracking-[-0.025em] text-balance md:text-[44px]">{program.name}</h1>
             {program.summary && <p className="m-0 max-w-[56ch] text-lg text-pretty text-ink-muted">{program.summary}</p>}
           </div>

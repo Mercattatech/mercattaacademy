@@ -6,6 +6,7 @@ import { Avatar, BackHeader, Chip, primaryBtn, Screen, SectionTitle, StateBlock,
 import { withContext } from "@/lib/db";
 import { agoText, formatDuration, shortDate, whenText } from "@/lib/format";
 import { listComments } from "@/lib/services/communication";
+import { assessmentsAfterLesson } from "@/lib/services/videos";
 import { joinUrlFor, lessonState, roomAccess } from "@/lib/services/lessons";
 import { getSession } from "@/lib/session";
 import { getLabels, getRoles, resolveTenant } from "@/lib/tenant";
@@ -46,7 +47,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
         videoError = "Não foi possível abrir a sala agora. Atualize a página em instantes.";
       }
     }
-    return { locked: false as const, access, lesson, materials, joinUrl, videoError, comments: await listComments(c, lessonId) };
+    return { locked: false as const, access, lesson, materials, joinUrl, videoError, comments: await listComments(c, lessonId), exams: await assessmentsAfterLesson(c, lessonId, session.user.id) };
   });
   if (!data) notFound();
 
@@ -67,7 +68,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
     );
   }
 
-  const { access, lesson, materials, joinUrl, videoError, comments } = data;
+  const { access, lesson, materials, joinUrl, videoError, comments, exams } = data;
   const canModerate = roles.some((r) => r === "admin" || r === "coordenacao") || (roles.includes("professor") && access.kind === "manager");
   const state = lessonState(lesson);
   const seconds = lesson.recording_seconds ?? lesson.duration_minutes * 60;
@@ -145,6 +146,22 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
           </div>
         ) : (
           <p className="m-0 text-sm text-ink-subtle">O professor ainda não anexou materiais a esta aula.</p>
+        )}
+
+        {exams.length > 0 && (
+          <section aria-labelledby="provas" className="flex flex-col gap-2">
+            <SectionTitle id="provas">Avaliação desta aula</SectionTitle>
+            {exams.map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
+                <Icon name="grading" size={20} className="text-brand" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[15px] font-semibold">{a.title}</span>
+                  <span className="text-[13px] text-ink-subtle">vale até {Number(a.max_score).toLocaleString("pt-BR")} pontos{a.due_on ? ` · data: ${a.due_on.split("-").reverse().join("/")}` : ""}</span>
+                </span>
+                <span className="text-sm font-semibold">{a.score != null ? `Sua nota: ${Number(a.score).toLocaleString("pt-BR")}` : "Aguardando nota"}</span>
+              </div>
+            ))}
+          </section>
         )}
 
         <section aria-labelledby="coment" className="flex flex-col gap-3.5">

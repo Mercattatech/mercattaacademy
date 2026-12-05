@@ -15,7 +15,28 @@ export async function addModule(
      values ($1, $2, $3, $4, $5, $6, $7) returning id`,
     [input.tenantId, input.programId, rows[0].next, input.name, input.syllabus ?? "", input.workloadHours ?? null, input.defaultTeacherId ?? null],
   );
+  // A turma vem antes do módulo: todo módulo novo entra também nas turmas que ainda não encerraram.
+  await c.query(
+    `insert into cohort_modules (tenant_id, cohort_id, program_module_id, position, name, syllabus, workload_hours, teacher_id)
+     select pm.tenant_id, co.id, pm.id,
+            (select coalesce(max(cm.position), 0) + 1 from cohort_modules cm where cm.cohort_id = co.id),
+            pm.name, pm.syllabus, pm.workload_hours, pm.default_teacher_id
+       from program_modules pm join cohorts co on co.tenant_id = pm.tenant_id and co.program_id = pm.program_id and co.status <> 'closed'
+      where pm.id = $1`,
+    [created[0].id],
+  );
   return created[0].id;
+}
+
+/** Repassa nome, ementa e carga horária do módulo às turmas abertas (o professor só onde ainda estava vazio). */
+export async function syncModuleToCohorts(c: PoolClient, moduleId: string) {
+  await c.query(
+    `update cohort_modules cm set name = pm.name, syllabus = pm.syllabus, workload_hours = pm.workload_hours,
+            teacher_id = coalesce(cm.teacher_id, pm.default_teacher_id)
+       from program_modules pm, cohorts co
+      where pm.id = $1 and cm.program_module_id = pm.id and co.id = cm.cohort_id and co.status <> 'closed'`,
+    [moduleId],
+  );
 }
 
 /** Troca o módulo de lugar com o vizinho (para cima ou para baixo). */
