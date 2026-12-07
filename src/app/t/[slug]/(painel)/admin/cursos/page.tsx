@@ -49,7 +49,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
           canCreate && !showForm ? (
             <Link href={`${base}?novo=1`} className={btnPrimary}>
               <Icon name="plus" size={20} />
-              Nova {labels.program.singular.toLowerCase()}
+              Criar {labels.program.singular.toLowerCase()}
             </Link>
           ) : undefined
         }
@@ -59,7 +59,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
         <section aria-labelledby="novo" className="flex max-w-[760px] flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 id="novo" className="m-0 font-sans text-lg font-semibold">Nova {labels.program.singular.toLowerCase()}</h2>
+              <h2 id="novo" className="m-0 font-sans text-lg font-semibold">Criar {labels.program.singular.toLowerCase()}</h2>
               <p className="mt-1 mb-0 text-sm text-ink-muted">Defina o tipo, o acesso e a capa. Nasce como rascunho: depois crie as turmas e os módulos e publique quando estiver pronto.</p>
             </div>
             {programs.length > 0 && (
