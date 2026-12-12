@@ -44,6 +44,7 @@ next-env.d.ts
 !.env.example
 !.env.prod.example
 !.env.vps.example
+!.env.coolify.example
 /.storage
 
 # saída de testes do navegador (Playwright MCP)
