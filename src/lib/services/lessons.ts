@@ -20,9 +20,10 @@ export function lessonState(l: { status: string; recording_id: string | null }):
 export const lessonTone = (s: LessonState) => (s === "live" ? "warn" : s === "recorded" ? "ok" : "muted") as "ok" | "warn" | "muted";
 
 const TZ = "America/Sao_Paulo";
-const isManager = (roles: string[]) => roles.some((r) => r === "admin" || r === "coordenacao");
+/** Administração, coordenação e professores gerenciam as aulas dos cursos. */
+const isManager = (roles: string[]) => roles.some((r) => r === "admin" || r === "coordenacao" || r === "professor");
 
-/** Coordenação e administração gerenciam todas as aulas; o professor, só as próprias. */
+/** Quem edita cursos gerencia todas as aulas. */
 export function canManageLesson(roles: string[], userId: string, lesson: { teacher_id: string | null }): boolean {
   return isManager(roles) || (roles.includes("professor") && lesson.teacher_id === userId);
 }

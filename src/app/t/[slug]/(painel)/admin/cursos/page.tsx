@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { btnOutline, btnPrimary, EmptyBox, inputCls, labelCls, PageHead, Tag, textareaCls, type Tone } from "@/components/admin-ui";
 import { Icon } from "@/components/icon";
 import { withContext } from "@/lib/db";
-import { can, requireStaff, STAFF_ROLES } from "@/lib/guards";
+import { can, COURSE_EDITORS, requireStaff, STAFF_ROLES } from "@/lib/guards";
 import { getLabels } from "@/lib/tenant";
 import { createProgramAction } from "../actions";
 import { cx, Field } from "@/components/ui";
@@ -22,7 +22,7 @@ export default async function ProgramsPage({ params, searchParams }: { params: P
   const { novo } = await searchParams;
   const ctx = await requireStaff(slug, STAFF_ROLES, `/t/${slug}/admin/cursos`);
   const labels = await getLabels(ctx.tenant.id);
-  const canCreate = can(ctx, "coordenacao");
+  const canCreate = can(ctx, ...COURSE_EDITORS);
   const base = `/t/${slug}/admin/cursos`;
   const programs = await withContext({ tenantId: ctx.tenant.id }, async (c) =>
     (

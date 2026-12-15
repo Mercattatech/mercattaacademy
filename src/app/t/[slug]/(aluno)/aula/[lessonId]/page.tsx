@@ -54,7 +54,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   if (data.locked) {
     return (
       <div className="flex min-h-[calc(100dvh-110px)] flex-col md:min-h-0">
-        <BackHeader href={`/t/${slug}/aulas`} title={labels.lesson.singular} />
+        <BackHeader href={`/t/${slug}/meus-cursos`} title={labels.lesson.singular} />
         <div className="flex flex-1 flex-col gap-4 px-6 pt-6 pb-7 md:px-0">
           <div className="flex flex-1 flex-col justify-center">
             <StateBlock icon="lock" tone="muted" title={`Esta ${labels.lesson.singular.toLowerCase()} ainda não está liberada`}>
@@ -62,7 +62,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
             </StateBlock>
           </div>
           <Link href={`/t/${slug}/inscricoes`} className={primaryBtn}>Ver minha matrícula</Link>
-          <Link href={`/t/${slug}/aulas`} className={textBtn}>Voltar para {labels.lesson.plural.toLowerCase()}</Link>
+          <Link href={`/t/${slug}/meus-cursos`} className={textBtn}>Voltar para os cursos</Link>
         </div>
       </div>
     );
@@ -91,7 +91,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
 
   return (
     <>
-      <BackHeader href={`/t/${slug}/aulas`} title={labels.lesson.singular} />
+      <BackHeader href={`/t/${slug}/meus-cursos`} title={labels.lesson.singular} />
 
       <section aria-label="Vídeo da aula">
         {state === "live" && joinUrl && (

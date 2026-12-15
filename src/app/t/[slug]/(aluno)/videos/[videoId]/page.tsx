@@ -24,8 +24,8 @@ export default async function WatchVideoPage({ params }: { params: Promise<{ slu
   if (!ctx.enabled.has("aulas_gravadas")) notFound();
 
   const data = await withContext({ tenantId: ctx.tenant.id, userId: ctx.userId }, async (c) => {
-    const v = (await c.query<VideoRow & { module_name: string }>(
-      `select v.*, m.name as module_name from module_videos v join program_modules m on m.tenant_id = v.tenant_id and m.id = v.module_id
+    const v = (await c.query<VideoRow & { module_name: string; program_id: string }>(
+      `select v.*, m.name as module_name, m.program_id from module_videos v join program_modules m on m.tenant_id = v.tenant_id and m.id = v.module_id
         where v.id = $1 and v.status = 'ready'`,
       [videoId],
     )).rows[0];
@@ -52,7 +52,7 @@ export default async function WatchVideoPage({ params }: { params: Promise<{ slu
 
   return (
     <Screen gap="gap-5">
-      <BackHeader href={`/t/${slug}/videos`} title="Vídeos gravados" />
+      <BackHeader href={`/t/${slug}/meus-cursos/${v.program_id}/${v.module_id}`} title={v.module_name} />
       {v.embed_url ? (
         <VideoEmbed key={v.id} slug={slug} videoId={v.id} src={v.embed_url} title={v.title} alreadyWatched={mine?.completed ?? false} track={student} />
       ) : (

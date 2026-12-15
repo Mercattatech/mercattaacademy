@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/action-form";
 import { withContext } from "@/lib/db";
-import { staffForAction } from "@/lib/guards";
+import { COURSE_EDITORS, staffForAction } from "@/lib/guards";
 import { audit } from "@/lib/services/audit";
 import { createAssessment } from "@/lib/services/grades";
 import { scheduleLesson } from "@/lib/services/lessons";
@@ -19,7 +19,7 @@ const page = (slug: string, programId: string, moduleId: string) => `/t/${slug}/
 const MSG_OFF = "O recurso de aulas gravadas não está ligado para esta instituição. Peça à plataforma para ativar.";
 
 async function guard(slug: string) {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   if (!(await getEnabledFeatures(s.tenant.id)).has("aulas_gravadas")) return { error: MSG_OFF };
   return s;
@@ -159,7 +159,7 @@ const assessmentSchema = z.object({
 
 /** Cria a prova deste módulo e define depois de qual aula ela aparece (ou no fim do módulo). */
 export async function createModuleAssessmentAction(slug: string, programId: string, moduleId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = assessmentSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -193,7 +193,7 @@ const liveSchema = z.object({
 
 /** Agenda uma aula ao vivo deste módulo para uma das turmas do curso. */
 export async function scheduleModuleLessonAction(slug: string, programId: string, moduleId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = liveSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };

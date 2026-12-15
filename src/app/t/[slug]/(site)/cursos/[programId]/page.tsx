@@ -47,9 +47,13 @@ export default async function ShowcaseProgramPage({ params }: { params: Promise<
 
       <div className="flex flex-wrap items-start gap-x-14 gap-y-10">
         <div className="flex min-w-0 flex-[1_1_560px] flex-col gap-9">
-          {program.cover_version && (
+          {program.cover_version ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={coverUrl(slug, programId, program.cover_version)!} alt="" className="aspect-[16/7] w-full rounded-2xl border border-line object-cover" />
+            <img src={coverUrl(slug, programId, program.cover_version)!} alt={`Capa do curso ${program.name}`} className="aspect-[16/7] w-full rounded-2xl border border-line object-cover" />
+          ) : (
+            <span aria-hidden="true" className="flex aspect-[16/7] w-full items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
+              <Icon name="school" size={56} />
+            </span>
           )}
           <div className="flex flex-col gap-3.5">
             <p className="m-0 text-sm font-semibold text-brand-ink">{kindLabel(program.kind)} · {tenant.name}</p>

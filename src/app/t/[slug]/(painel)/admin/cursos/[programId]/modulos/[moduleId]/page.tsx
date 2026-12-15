@@ -4,7 +4,7 @@ import { btnPrimary, btnText, EmptyBox, inputCls, labelCls, PageHead, panelCls, 
 import { Icon } from "@/components/icon";
 import { cx, Notice, TextareaField, Field } from "@/components/ui";
 import { withContext } from "@/lib/db";
-import { can, requireStaff, STAFF_ROLES } from "@/lib/guards";
+import { can, COURSE_EDITORS, requireStaff, STAFF_ROLES } from "@/lib/guards";
 import { formatDateTime } from "@/lib/format";
 import { lessonState, lessonTone, STATE_LABELS } from "@/lib/services/lessons";
 import { moduleReport, videosOfModule } from "@/lib/services/videos";
@@ -31,7 +31,7 @@ export default async function ModuleVideosPage({ params }: { params: Promise<{ s
   const { slug, programId, moduleId } = await params;
   const ctx = await requireStaff(slug, STAFF_ROLES, `/t/${slug}/admin/cursos/${programId}/modulos/${moduleId}`);
   const [labels, enabled] = await Promise.all([getLabels(ctx.tenant.id), getEnabledFeatures(ctx.tenant.id)]);
-  const editable = can(ctx, "coordenacao");
+  const editable = can(ctx, ...COURSE_EDITORS);
 
   const data = await withContext({ tenantId: ctx.tenant.id, userId: ctx.userId }, async (c) => {
     const m = (

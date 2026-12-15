@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { cx, Field, fieldCls, SelectField } from "@/components/ui";
 import { withContext } from "@/lib/db";
-import { can, requireStaff, STAFF_ROLES } from "@/lib/guards";
+import { can, COURSE_EDITORS, requireStaff, STAFF_ROLES } from "@/lib/guards";
 import { getLabels } from "@/lib/tenant";
 import { cancelEnrollmentAction, enrollCsvAction, enrollOneAction, revokeInviteAction, updateCohortAction } from "../../actions";
 
@@ -13,7 +13,7 @@ export default async function CohortPage({ params }: { params: Promise<{ slug: s
   const { slug, cohortId } = await params;
   const ctx = await requireStaff(slug, STAFF_ROLES, `/t/${slug}/admin/turmas/${cohortId}`);
   const labels = await getLabels(ctx.tenant.id);
-  const canPlan = can(ctx, "coordenacao");
+  const canPlan = can(ctx, ...COURSE_EDITORS);
   const canEnroll = can(ctx, "secretaria", "coordenacao");
 
   const data = await withContext({ tenantId: ctx.tenant.id }, async (c) => {

@@ -24,6 +24,9 @@ export type StaffContext = {
 
 export const STAFF_ROLES = ["admin", "coordenacao", "secretaria", "financeiro", "professor"] as const;
 
+/** Quem edita cursos, turmas, módulos, aulas e materiais (administrador sempre pode). */
+export const COURSE_EDITORS = ["coordenacao", "professor"] as const;
+
 /** Uma vez por requisição: quem é a pessoa nesta instituição. Acesso de suporte vai para a auditoria. */
 const resolveStaff = cache(async (slug: string): Promise<StaffContext | "anonymous" | "outsider" | "missing"> => {
   const tenant = await resolveTenant(slug);

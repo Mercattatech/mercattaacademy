@@ -30,7 +30,7 @@ export function ProgramTypeFields({ initial, children }: { initial?: { kind?: st
       </SelectField>
       {access === "paid" ? children : <p className="m-0 text-sm text-ink-muted sm:col-span-2">Curso gratuito: o aluno se inscreve sem cobrança.</p>}
       <div className="flex flex-col gap-2 sm:col-span-2">
-        <span className="text-sm font-semibold">Capa</span>
+        <span className="text-sm font-semibold">Capa (obrigatória para publicar)</span>
         <div className="flex flex-wrap items-center gap-4">
           {src && (
             // eslint-disable-next-line @next/next/no-img-element

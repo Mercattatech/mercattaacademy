@@ -5,7 +5,7 @@ import { btnOutline, btnText, PageHead, panelCls, Tag, textareaCls, type Tone } 
 import { Icon } from "@/components/icon";
 import { cx, Field, SelectField } from "@/components/ui";
 import { withContext } from "@/lib/db";
-import { can, requireStaff, STAFF_ROLES } from "@/lib/guards";
+import { can, COURSE_EDITORS, requireStaff, STAFF_ROLES } from "@/lib/guards";
 import { formatDay } from "@/lib/format";
 import { ProgramTypeFields } from "@/components/program-fields";
 import { kindLabel } from "@/lib/program-kinds";
@@ -52,7 +52,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ slug: 
   const ctx = await requireStaff(slug, STAFF_ROLES, `/t/${slug}/admin/cursos/${programId}`);
   const labels = await getLabels(ctx.tenant.id);
   const videosOn = (await getEnabledFeatures(ctx.tenant.id)).has("aulas_gravadas");
-  const editable = can(ctx, "coordenacao");
+  const editable = can(ctx, ...COURSE_EDITORS);
 
   const data = await withContext({ tenantId: ctx.tenant.id }, async (c) => {
     const program = (await c.query("select * from programs where id = $1", [programId])).rows[0];

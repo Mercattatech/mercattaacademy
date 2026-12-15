@@ -54,9 +54,13 @@ export function Vitrine({ slug, labels, programs }: { slug: string; labels: Labe
                   href={`/t/${slug}/cursos/${p.id}`}
                   className="-mx-4 flex flex-wrap items-start gap-x-10 gap-y-4 rounded-2xl px-4 py-7 text-ink no-underline hover:bg-canvas hover:text-ink sm:-mx-5 sm:px-5"
                 >
-                  {p.cover_version && (
+                  {p.cover_version ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={coverUrl(slug, p.id, p.cover_version)!} alt="" className="aspect-[16/10] w-full max-w-[200px] flex-none rounded-xl border border-line object-cover" />
+                    <img src={coverUrl(slug, p.id, p.cover_version)!} alt={`Capa do curso ${p.name}`} className="aspect-[16/10] w-full max-w-[240px] flex-none rounded-xl border border-line object-cover" />
+                  ) : (
+                    <span aria-hidden="true" className="flex aspect-[16/10] w-full max-w-[240px] flex-none items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+                      <Icon name="school" size={44} />
+                    </span>
                   )}
                   <span className="flex min-w-0 flex-[1_1_380px] flex-col gap-2">
                     <span className="text-[13px] font-semibold text-brand-ink">{kindLabel(p.kind)}</span>

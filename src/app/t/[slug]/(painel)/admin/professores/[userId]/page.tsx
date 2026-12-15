@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { PhotoField } from "@/components/photo-field";
+import { initials } from "@/components/student-ui";
 import { Field, TextareaField } from "@/components/ui";
+import { photoUrl } from "@/lib/services/teacher-photo";
 import { withContext } from "@/lib/db";
 import { requireStaff } from "@/lib/guards";
 import { getProfile } from "@/lib/services/communication";
@@ -23,6 +26,7 @@ export default async function EditTeacherPage({ params }: { params: Promise<{ sl
       {manager && <p className="text-sm"><Link href={`/t/${slug}/admin/professores`} className="font-semibold text-brand-ink no-underline hover:underline">Professores</Link></p>}
       <h1 className="m-0 font-display text-[30px] leading-[1.15] font-[650] tracking-[-0.02em]">{ctx.userId === userId ? "Meu perfil de professor" : profile.name}</h1>
       <ActionForm action={saveProfileAction.bind(null, slug, userId)} submitLabel="Salvar perfil" className="mt-6 flex max-w-2xl flex-col gap-4">
+        <PhotoField currentUrl={photoUrl(slug, userId, profile.photo_version)} initials={initials(profile.name)} />
         <Field label="Título" name="headline" id="p-headline" defaultValue={profile.headline} maxLength={120} hint="Ex.: Doutor em Fisiologia, USP." />
         <TextareaField label="Apresentação" id="p-bio" name="bio" rows={6} maxLength={2000} defaultValue={profile.bio} />
         <Field label="Link do currículo (opcional)" name="linkUrl" id="p-link" type="url" defaultValue={profile.link_url ?? ""} placeholder="https://" />

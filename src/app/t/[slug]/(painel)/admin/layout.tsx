@@ -42,9 +42,9 @@ export default async function AdminLayout({ children, params }: { children: Reac
         ...item(has("secretaria", "financeiro"), "/inscricoes", "Inscrições", "howToReg"),
         ...item(has("secretaria"), "/documentos", "Documentos", "file"),
         // As aulas ficam dentro de cada módulo do curso. Só o professor, que não vê a grade, mantém a lista das suas.
-        ...item(!has("coordenacao") && has("professor"), "/aulas", `Minhas ${labels.lesson.plural.toLowerCase()}`, "calendar"),
+        ...item(!has("coordenacao") && has("professor"), "/aulas", labels.lesson.plural, "calendar"),
         // Provas e notas ficam dentro do módulo do curso; o professor, que não vê a grade, mantém atalho.
-        ...item(!has("coordenacao") && has("professor"), "/avaliacoes", "Minhas avaliações", "grading"),
+        ...item(!has("coordenacao") && has("professor"), "/avaliacoes", "Avaliações", "grading"),
         ...item(has("coordenacao", "secretaria", "professor"), "/notas", "Notas e frequência", "assignment"),
         // Professores e certificados são configurados em cada curso. A secretaria, que não vê a grade, mantém a lista de emitidos.
         ...item(!has("coordenacao") && has("secretaria"), "/certificados", "Certificados", "award"),

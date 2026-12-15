@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { btnPrimary, inputCls, labelCls, PageHead, panelCls, Tag, tableCls, tableWrap, tdCls, thCls, trCls } from "@/components/admin-ui";
 import { Icon } from "@/components/icon";
+import { PhotoField } from "@/components/photo-field";
 import { withContext } from "@/lib/db";
 import { requireStaff } from "@/lib/guards";
 import { ROLE_LABELS, type Role } from "@/lib/services/invites";
@@ -13,9 +14,9 @@ const SHORT: Record<(typeof ROLES)[number], string> = { admin: "Admin.", coorden
 
 /** Mesmas regras do menu e das páginas do painel: 1 = total, 0.5 = parcial, 0 = sem acesso. */
 const PERM: [string, string, number[]][] = [
-  ["Cursos e grade", "Coordenação edita; os demais só consultam.", [1, 1, 0.5, 0.5, 0.5]],
+  ["Cursos e grade", "Coordenação e professores editam: curso, turmas, módulos, aulas e materiais.", [1, 1, 0.5, 0.5, 1]],
   ["Inscrições e documentos", "Financeiro vê inscrições e libera acesso, sem documentos.", [1, 0, 1, 0.5, 0]],
-  ["Aulas e avaliações", "Professor vê só as próprias.", [1, 1, 0, 0, 0.5]],
+  ["Aulas e avaliações", "Professor cria aulas e provas; lança notas só nos módulos dele.", [1, 1, 0, 0, 1]],
   ["Notas e frequência", "Secretaria consulta; professor, só as próprias turmas.", [1, 1, 0.5, 0, 0.5]],
   ["Certificados", "", [1, 0, 1, 0, 0]],
   ["Pagamentos", "", [1, 0, 1, 1, 0]],
@@ -86,6 +87,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
                   ))}
                 </select>
               </label>
+              <PhotoField initials="" hint="Para professores e coordenação: aparece no perfil dele para os alunos. PNG ou JPG, até 2 MB." />
             </div>
           </ActionForm>
         </section>

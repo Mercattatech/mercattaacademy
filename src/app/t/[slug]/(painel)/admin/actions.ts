@@ -7,7 +7,7 @@ import type { ActionState } from "@/components/action-form";
 import { withContext } from "@/lib/db";
 import { sendAnnouncementEmail, sendEnrolledEmail, sendInviteEmail } from "@/lib/emails";
 import { postAnnouncement } from "@/lib/services/communication";
-import { staffForAction, type StaffContext } from "@/lib/guards";
+import { COURSE_EDITORS, staffForAction, type StaffContext } from "@/lib/guards";
 import { addModule, createCohortFromProgram, deleteModule, moveModule, syncModuleToCohorts } from "@/lib/services/academic";
 import { audit } from "@/lib/services/audit";
 import { saveProgramSettings } from "@/lib/services/certificates";
@@ -17,7 +17,8 @@ import { applyCover, parseCover, removeCover } from "@/lib/services/program-cove
 import { parseStudentsCsv } from "@/lib/services/csv";
 import { enrollStudent } from "@/lib/services/enrollment";
 import { createInvite, type Role } from "@/lib/services/invites";
-import { deleteFile } from "@/lib/storage";
+import { parsePhoto, photoKeyFor } from "@/lib/services/teacher-photo";
+import { deleteFile, putFile } from "@/lib/storage";
 
 const ctxOf = (s: StaffContext) => ({ tenantId: s.tenant.id, userId: s.userId });
 const optionalInt = z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().positive().nullable());
@@ -74,9 +75,18 @@ export async function inviteStaffAction(slug: string, _: ActionState, form: Form
   if ("error" in s) return s;
   const parsed = inviteSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { token } = await withContext(ctxOf(s), (c) =>
-    createInvite(c, { tenantId: s.tenant.id, email: parsed.data.email, name: parsed.data.name, role: parsed.data.role, createdBy: s.userId }),
-  );
+  const photo = await parsePhoto(form);
+  if ("error" in photo) return photo;
+  const { token } = await withContext(ctxOf(s), async (c) => {
+    const invite = await createInvite(c, { tenantId: s.tenant.id, email: parsed.data.email, name: parsed.data.name, role: parsed.data.role, createdBy: s.userId });
+    // A foto fica no convite e vai para o perfil quando a pessoa aceitar.
+    if (photo.value && (parsed.data.role === "professor" || parsed.data.role === "coordenacao")) {
+      const key = photoKeyFor(s.tenant.id, `convite-${invite.id}`, photo.value.ext);
+      await putFile(key, photo.value.bytes, photo.value.contentType);
+      await c.query("update invites set photo_key = $2 where id = $1", [invite.id, key]);
+    }
+    return invite;
+  });
   const sent = await sendInviteEmail({ tenantId: s.tenant.id, tenantSlug: slug, tenantName: s.tenant.name, email: parsed.data.email, name: parsed.data.name, role: parsed.data.role, token });
   revalidatePath(base(slug, "/equipe"));
   return sent.delivered
@@ -158,7 +168,7 @@ const programSchema = z.object({
 });
 
 export async function createProgramAction(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = programSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -181,7 +191,7 @@ export async function createProgramAction(slug: string, _: ActionState, form: Fo
 }
 
 export async function updateProgramAction(slug: string, programId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = programSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -189,7 +199,11 @@ export async function updateProgramAction(slug: string, programId: string, _: Ac
   if ("error" in cover) return cover;
   const d = parsed.data;
   const free = d.access === "free";
-  await withContext(ctxOf(s), async (c) => {
+  const blocked = await withContext(ctxOf(s), async (c) => {
+    if (d.status === "published") {
+      const has = (await c.query<{ cover_key: string | null }>("select cover_key from programs where id = $1", [programId])).rows[0]?.cover_key;
+      if (!cover.value && (!has || form.get("removeCover") === "1")) return "Envie a imagem de capa antes de publicar o curso. Ela aparece na vitrine.";
+    }
     await c.query(
       `update programs set name = $2, description = $3, workload_hours = $4, status = $5,
               summary = $6, price_cents = $7, payment_note = $8, max_installments = $9, min_attendance_percent = $10, min_grade = $11, min_frequency_percent = $12,
@@ -202,7 +216,9 @@ export async function updateProgramAction(slug: string, programId: string, _: Ac
     );
     if (cover.value) await applyCover(c, s.tenant.id, programId, cover.value);
     else if (form.get("removeCover") === "1") await removeCover(c, programId);
+    return null;
   });
+  if (blocked) return { error: blocked };
   revalidatePath(base(slug), "layout");
   return { ok: "Curso salvo." };
 }
@@ -215,7 +231,7 @@ const certSchema = z.object({
 
 /** Assinatura e rodapé do certificado deste curso (vale no lugar do padrão da instituição). */
 export async function saveProgramCertificateAction(slug: string, programId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = certSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -233,7 +249,7 @@ const moduleSchema = z.object({
 });
 
 export async function addModuleAction(slug: string, programId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = moduleSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -243,7 +259,7 @@ export async function addModuleAction(slug: string, programId: string, _: Action
 }
 
 export async function updateModuleAction(slug: string, programId: string, moduleId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = moduleSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -258,14 +274,14 @@ export async function updateModuleAction(slug: string, programId: string, module
 }
 
 export async function moveModuleAction(slug: string, programId: string, moduleId: string, direction: "up" | "down") {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return;
   await withContext(ctxOf(s), (c) => moveModule(c, moduleId, direction));
   revalidatePath(base(slug, `/cursos/${programId}`));
 }
 
 export async function deleteModuleAction(slug: string, programId: string, moduleId: string) {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return;
   const files = await withContext(ctxOf(s), async (c) => {
     // Os vídeos do módulo somem do banco junto com ele; apaga também os arquivos.
@@ -293,7 +309,7 @@ const cohortSchema = z.object({
 });
 
 export async function createCohortAction(slug: string, programId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = cohortSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -305,7 +321,7 @@ export async function createCohortAction(slug: string, programId: string, _: Act
 }
 
 export async function updateCohortAction(slug: string, cohortId: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, COURSE_EDITORS);
   if ("error" in s) return s;
   const parsed = cohortSchema.extend({ status: z.enum(["planned", "open", "running", "closed"]) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };

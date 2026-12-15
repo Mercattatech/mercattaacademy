@@ -24,7 +24,7 @@ export function studentNav(
 
   const primary: NavLink[] = [
     { key: "inicio", label: "Início", href: "", icon: "home" },
-    { key: "aulas", label: labels.lesson.plural, href: "/aulas", icon: "playCircle", match: ["/aulas", "/aula/"] },
+    { key: "cursos", label: "Cursos", href: "/meus-cursos", icon: "school", match: ["/meus-cursos", "/videos", "/aula/"] },
     ...(grades ? [{ key: "notas", label: "Notas", href: "/notas", icon: "grading" as const }] : []),
     { key: "certificados", label: "Certificados", href: "/certificados", icon: "award" },
     {
@@ -32,12 +32,12 @@ export function studentNav(
       label: "Mais",
       href: "/mais",
       icon: "menu",
-      match: ["/mais", "/videos", "/pagamentos", "/inscricoes", "/notificacoes", "/atendimento", "/meus-dados", "/professores"],
+      match: ["/mais", "/aulas", "/pagamentos", "/inscricoes", "/notificacoes", "/atendimento", "/meus-dados", "/professores"],
     },
   ];
 
   const more: NavLink[] = [
-    ...(on("aulas_gravadas") ? [{ key: "videos", label: "Vídeos gravados", href: "/videos", icon: "video" as const }] : []),
+    { key: "aulas", label: `Agenda de ${labels.lesson.plural.toLowerCase()}`, href: "/aulas", icon: "calendar" as const },
     ...(on("pagamento")
       ? [{ key: "pagamentos", label: "Pagamentos", href: "/pagamentos", icon: "payments" as const, badge: opts.openPayments ? `${opts.openPayments} a pagar` : undefined, badgeTone: "warning" as const }]
       : []),

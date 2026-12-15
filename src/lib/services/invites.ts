@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { setPhotoKey } from "./teacher-photo";
 
 export const ROLES = ["admin", "coordenacao", "professor", "secretaria", "financeiro", "aluno", "tutor"] as const;
 export type Role = (typeof ROLES)[number];
@@ -98,6 +99,10 @@ export async function acceptInvite(c: PoolClient, invite: InviteInfo, userId: st
        on conflict (cohort_id, user_id) do update set status = 'active'`,
       [invite.tenant_id, invite.cohort_id, userId, source],
     );
+  }
+  if (invite.role === "professor" || invite.role === "coordenacao") {
+    const photo = (await c.query<{ photo_key: string | null }>("select photo_key from invites where id = $1", [invite.id])).rows[0]?.photo_key;
+    if (photo) await setPhotoKey(c, invite.tenant_id, userId, photo);
   }
   const updated = await c.query(
     `update invites set accepted_at = now() where id = $1 and accepted_at is null and revoked_at is null`,

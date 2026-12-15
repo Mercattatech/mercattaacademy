@@ -26,7 +26,7 @@ async function guard(slug: string, lessonId: string, requireManage = true): Prom
   if (requireManage) {
     const l = await withContext({ tenantId: s.tenant.id }, async (c) => (await c.query<{ teacher_id: string | null }>("select teacher_id from lessons where id = $1", [lessonId])).rows[0]);
     if (!l) return { error: "Aula não encontrada." };
-    if (!canManageLesson(s.roles, s.userId, l)) return { error: "Só o professor da aula ou a coordenação podem fazer isso." };
+    if (!canManageLesson(s.roles, s.userId, l)) return { error: "Seu perfil não permite fazer isso." };
   }
   return { s };
 }
@@ -37,9 +37,9 @@ const refresh = (slug: string, lessonId?: string) => {
 };
 
 export async function scheduleLessonAction(slug: string, _: ActionState, form: FormData): Promise<ActionState> {
-  const s = await staffForAction(slug, ["coordenacao"]);
+  const s = await staffForAction(slug, ["coordenacao", "professor"]);
   if ("error" in s) return s;
-  if (!canSchedule(s.roles)) return { error: "Só a coordenação agenda aulas." };
+  if (!canSchedule(s.roles)) return { error: "Seu perfil não permite agendar aulas." };
   const parsed = lessonSchema.safeParse(Object.fromEntries(form));
   const moduleId = String(form.get("cohortModuleId") ?? "");
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -53,7 +53,7 @@ export async function scheduleLessonAction(slug: string, _: ActionState, form: F
 export async function updateLessonAction(slug: string, lessonId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const g = await guard(slug, lessonId);
   if ("error" in g) return g;
-  if (!canSchedule(g.s.roles)) return { error: "Só a coordenação muda dia e hora da aula." };
+  if (!canSchedule(g.s.roles)) return { error: "Seu perfil não permite mudar dia e hora da aula." };
   const parsed = lessonSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const out = await withContext(ctxOf(g.s), (c) => updateLesson(c, { ...parsed.data, lessonId }));
@@ -65,7 +65,7 @@ export async function updateLessonAction(slug: string, lessonId: string, _: Acti
 export async function cancelLessonAction(slug: string, lessonId: string, _: ActionState): Promise<ActionState> {
   const g = await guard(slug, lessonId);
   if ("error" in g) return g;
-  if (!canSchedule(g.s.roles)) return { error: "Só a coordenação cancela aulas." };
+  if (!canSchedule(g.s.roles)) return { error: "Seu perfil não permite cancelar aulas." };
   const ok = await withContext(ctxOf(g.s), (c) => cancelLesson(c, lessonId, g.s.userId, g.s.tenant.id));
   if (!ok) return { error: "Só aulas agendadas podem ser canceladas." };
   refresh(slug, lessonId);

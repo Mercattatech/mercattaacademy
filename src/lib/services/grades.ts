@@ -3,7 +3,7 @@ import { audit } from "./audit";
 import { notify } from "./documents";
 import { issueCertificate } from "./certificates";
 
-const isManager = (roles: string[]) => roles.some((r) => r === "admin" || r === "coordenacao");
+const isManager = (roles: string[]) => roles.some((r) => r === "admin" || r === "coordenacao" || r === "professor");
 
 // ------------------------------------------------------------------ cálculo puro
 export type ModuleInput = { moduleId: string; weightHours: number | null; assessments: { id: string; weight: number; max: number; score: number | null }[] };

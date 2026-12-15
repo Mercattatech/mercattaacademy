@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 
 /** Quem envia e organiza os vídeos de um módulo: coordenação e administração. */
-export const canManageVideos = (roles: string[]) => roles.some((r) => r === "admin" || r === "coordenacao");
+export const canManageVideos = (roles: string[]) => roles.some((r) => r === "admin" || r === "coordenacao" || r === "professor");
 
 export type VideoRow = {
   id: string;

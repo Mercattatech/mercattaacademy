@@ -90,11 +90,11 @@ export async function deleteComment(c: PoolClient, input: { commentId: string; u
 }
 
 // ------------------------------------------------------------------ professores
-export type TeacherProfile = { user_id: string; name: string; headline: string; bio: string; link_url: string | null; visible: boolean };
+export type TeacherProfile = { user_id: string; name: string; headline: string; bio: string; link_url: string | null; visible: boolean; photo_version: string | null };
 
 export async function getProfile(c: PoolClient, userId: string): Promise<TeacherProfile | null> {
   return (await c.query<TeacherProfile>(
-    `select u.id as user_id, u.name, coalesce(p.headline, '') as headline, coalesce(p.bio, '') as bio, p.link_url, coalesce(p.visible, true) as visible
+    `select u.id as user_id, u.name, coalesce(p.headline, '') as headline, coalesce(p.bio, '') as bio, p.link_url, coalesce(p.visible, true) as visible, p.photo_version::text as photo_version
      from "user" u left join teacher_profiles p on p.user_id = u.id where u.id = $1`, [userId])).rows[0] ?? null;
 }
 
@@ -122,7 +122,7 @@ export async function listTeachers(c: PoolClient, userId: string, staff: boolean
        union
        select l.teacher_id, l.cohort_module_id, l.cohort_id from lessons l where l.teacher_id is not null and l.status <> 'canceled'
      )
-     select u.id as user_id, u.name, coalesce(p.headline, '') as headline, coalesce(p.bio, '') as bio, p.link_url, coalesce(p.visible, true) as visible,
+     select u.id as user_id, u.name, coalesce(p.headline, '') as headline, coalesce(p.bio, '') as bio, p.link_url, coalesce(p.visible, true) as visible, p.photo_version::text as photo_version,
             cm.name as module_name, co.name as cohort_name
      from "user" u
      left join teacher_profiles p on p.user_id = u.id
@@ -135,7 +135,7 @@ export async function listTeachers(c: PoolClient, userId: string, staff: boolean
      order by u.name, co.name, cm.position`, [userId, staff])).rows;
   const map = new Map<string, TeacherCard>();
   for (const r of rows) {
-    if (!map.has(r.user_id)) map.set(r.user_id, { user_id: r.user_id, name: r.name, headline: r.headline, bio: r.bio, link_url: r.link_url, visible: r.visible, modules: [] });
+    if (!map.has(r.user_id)) map.set(r.user_id, { user_id: r.user_id, name: r.name, headline: r.headline, bio: r.bio, link_url: r.link_url, visible: r.visible, photo_version: r.photo_version, modules: [] });
     if (r.module_name && !map.get(r.user_id)!.modules.some((m) => m.name === r.module_name && m.cohort === r.cohort_name)) {
       map.get(r.user_id)!.modules.push({ name: r.module_name, cohort: r.cohort_name ?? "" });
     }

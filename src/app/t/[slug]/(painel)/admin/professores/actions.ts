@@ -6,6 +6,7 @@ import type { ActionState } from "@/components/action-form";
 import { withContext } from "@/lib/db";
 import { staffForAction } from "@/lib/guards";
 import { saveProfile } from "@/lib/services/communication";
+import { applyTeacherPhoto, parsePhoto, removeTeacherPhoto } from "@/lib/services/teacher-photo";
 
 const schema = z.object({
   headline: z.string().trim().max(120, "O título pode ter até 120 caracteres."),
@@ -20,7 +21,15 @@ export async function saveProfileAction(slug: string, userId: string, _: ActionS
   if (!manager && s.userId !== userId) return { error: "Você só edita o seu próprio perfil." };
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const out = await withContext({ tenantId: s.tenant.id, userId: s.userId }, (c) => saveProfile(c, s.tenant.id, userId, { ...parsed.data, visible: form.get("visible") === "on" }));
+  const photo = await parsePhoto(form);
+  if ("error" in photo) return photo;
+  const out = await withContext({ tenantId: s.tenant.id, userId: s.userId }, async (c) => {
+    const saved = await saveProfile(c, s.tenant.id, userId, { ...parsed.data, visible: form.get("visible") === "on" });
+    if (!saved.ok) return saved;
+    if (photo.value) await applyTeacherPhoto(c, s.tenant.id, userId, photo.value);
+    else if (form.get("removePhoto") === "1") await removeTeacherPhoto(c, userId);
+    return saved;
+  });
   if (!out.ok) return { error: out.error ?? "Não foi possível salvar." };
   revalidatePath(`/t/${slug}/professores`);
   revalidatePath(`/t/${slug}/admin/professores`);
