@@ -34,7 +34,7 @@ export function BottomNav({ slug, items }: { slug: string; items: NavLink[] }) {
         return (
           <Link
             key={it.key}
-            href={`/t/${slug}${it.href}`}
+            href={`/t/${slug}${it.href}${it.query ?? ""}`}
             aria-current={active ? "page" : undefined}
             className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs no-underline ${active ? "font-semibold text-brand-ink" : "font-medium text-ink-muted"}`}
           >
@@ -57,7 +57,7 @@ export function SideNav({ slug, primary, more, adminHref }: { slug: string; prim
     return (
       <li key={it.key}>
         <Link
-          href={`/t/${slug}${it.href}`}
+          href={`/t/${slug}${it.href}${it.query ?? ""}`}
           aria-current={active ? "page" : undefined}
           className={`flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] no-underline ${active ? "bg-brand-soft font-semibold text-brand-ink" : "font-medium text-ink-muted hover:bg-sunken hover:text-ink"}`}
         >

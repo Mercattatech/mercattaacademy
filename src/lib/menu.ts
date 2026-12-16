@@ -10,7 +10,7 @@ import type { Labels } from "./tenant";
  * `more`: o que fica dentro de "Mais" no celular e abaixo das abas no computador.
  * `match`: prefixos de caminho que acendem a aba.
  */
-export type NavLink = { key: string; label: string; href: string; icon: IconName; match?: string[]; badge?: string; badgeTone?: "warning" | "muted" };
+export type NavLink = { key: string; label: string; href: string; icon: IconName; match?: string[]; badge?: string; badgeTone?: "warning" | "muted"; query?: string };
 
 export type StudentNav = { primary: NavLink[]; more: NavLink[] };
 
@@ -23,7 +23,8 @@ export function studentNav(
   const grades = enabled.has("avaliacoes") || enabled.has("notas_faltas");
 
   const primary: NavLink[] = [
-    { key: "inicio", label: "Início", href: "", icon: "home" },
+    // A equipe cai na área administrativa; para ver a tela do aluno o endereço leva ?como=aluno.
+    { key: "inicio", label: "Início", href: "", icon: "home", query: opts.staff ? "?como=aluno" : undefined },
     { key: "cursos", label: "Cursos", href: "/meus-cursos", icon: "school", match: ["/meus-cursos", "/videos", "/aula/"] },
     ...(grades ? [{ key: "notas", label: "Notas", href: "/notas", icon: "grading" as const }] : []),
     { key: "certificados", label: "Certificados", href: "/certificados", icon: "award" },

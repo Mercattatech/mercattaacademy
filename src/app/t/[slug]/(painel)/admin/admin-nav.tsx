@@ -40,7 +40,7 @@ export function AdminShell({
       groups={groups.map((g) => ({ ...g, items: g.items.map((i) => (i.href === "/cursos" ? { ...i, also: ["/turmas"] } : i)) }))}
       brand={logo}
       brandShort={<span className="flex size-11 items-center justify-center rounded-[12px] bg-brand-soft font-display text-base font-bold text-brand-ink">{logoShort}</span>}
-      footerLinks={[{ href: `/t/${slug}`, label: "Ver como aluno", icon: "external" }]}
+      footerLinks={[{ href: `/t/${slug}?como=aluno`, label: "Ver como aluno", icon: "external" }]}
       search={canSearch ? { action: `${base}/inscricoes`, name: "busca", label: "Buscar aluno", placeholder: "Buscar aluno por nome ou e-mail" } : undefined}
       topExtra={
         support ? (

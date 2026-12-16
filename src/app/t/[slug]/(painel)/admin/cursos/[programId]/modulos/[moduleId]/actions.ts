@@ -41,6 +41,16 @@ export async function addVideoLinkAction(slug: string, programId: string, module
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const link = parseVideoLink(parsed.data.link);
   if ("error" in link) return { error: link.error };
+  // Material de apoio opcional, anexado já na criação da aula.
+  const file = form.get("file");
+  let material: { name: string; bytes: Buffer; kind: { ext: string; contentType: string } } | null = null;
+  if (file instanceof File && file.size > 0) {
+    if (file.size > MAX_FILE_BYTES) return { error: `O arquivo deve ter até ${MAX_FILE_BYTES / 1024 / 1024} MB.` };
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const kind = sniffDocument(bytes, file.name);
+    if (!kind) return { error: "Envie PDF, planilha (XLS, XLSX) ou documento de texto (DOC, DOCX)." };
+    material = { name: file.name, bytes, kind };
+  }
   const id = await withContext(ctxOf(s), async (c) => {
     if (!(await c.query("select 1 from program_modules where id = $1 and program_id = $2", [moduleId, programId])).rowCount) return null;
     const row = (
@@ -50,6 +60,14 @@ export async function addVideoLinkAction(slug: string, programId: string, module
         [s.tenant.id, moduleId, parsed.data.title, parsed.data.description, link.provider, link.embedUrl, s.userId],
       )
     ).rows[0];
+    if (material) {
+      const key = `${s.tenant.id}/video-materiais/${row.id}/${randomUUID()}.${material.kind.ext}`;
+      await putFile(key, material.bytes, material.kind.contentType);
+      await c.query(
+        "insert into video_materials (tenant_id, video_id, file_name, storage_key, content_type, size_bytes, uploaded_by) values ($1, $2, $3, $4, $5, $6, $7)",
+        [s.tenant.id, row.id, material.name.slice(0, 200), key, material.kind.contentType, material.bytes.length, s.userId],
+      );
+    }
     await audit(c, { tenantId: s.tenant.id, actorUserId: s.userId, action: "video_added", entity: "module_video", entityId: row.id, data: { title: parsed.data.title, provider: link.provider } });
     return row.id;
   });

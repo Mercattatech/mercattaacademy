@@ -193,6 +193,29 @@ export default async function ModuleVideosPage({ params }: { params: Promise<{ s
                     </span>
                   )}
                 </div>
+                <div className="mt-2 flex flex-col gap-2 pl-12">
+                  <h3 className="m-0 font-sans text-sm font-semibold">Materiais de apoio ({(materials[v.id] ?? []).length} de {MAX_MATERIALS_PER_LESSON})</h3>
+                  {(materials[v.id] ?? []).length === 0 && <p className="m-0 text-sm text-ink-muted">Nenhum material anexado.</p>}
+                  {(materials[v.id] ?? []).map((mt) => (
+                    <div key={mt.id} className="flex max-w-xl items-center gap-2 text-sm">
+                      <Icon name="file" size={18} className="text-ink-muted" />
+                      <span className="min-w-0 flex-1 truncate">{mt.file_name}</span>
+                      {editable && (
+                        <form action={deleteVideoMaterialAction.bind(null, slug, programId, moduleId, mt.id)}>
+                          <button type="submit" className="min-h-9 font-semibold text-danger hover:underline">Apagar</button>
+                        </form>
+                      )}
+                    </div>
+                  ))}
+                  {editable && (materials[v.id] ?? []).length < MAX_MATERIALS_PER_LESSON && (
+                    <ActionForm action={uploadVideoMaterialAction.bind(null, slug, programId, moduleId, v.id)} submitLabel="Anexar material" pendingLabel="Enviando..." resetOnSuccess className="flex max-w-xl flex-col gap-2">
+                      <label className="flex flex-col gap-1 text-sm font-semibold">
+                        Arquivo (PDF, XLS, XLSX, DOC ou DOCX, até 4 MB)
+                        <input name="file" type="file" required accept=".pdf,.xls,.xlsx,.doc,.docx" className="text-sm font-normal file:mr-3 file:h-11 file:cursor-pointer file:rounded-[10px] file:border file:border-line-strong file:bg-surface file:px-4 file:text-sm file:font-semibold" />
+                      </label>
+                    </ActionForm>
+                  )}
+                </div>
                 {editable && (
                   <details className="group mt-1 pl-12">
                     <summary className={`${btnText} -ml-2.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>Editar</summary>
@@ -202,26 +225,6 @@ export default async function ModuleVideosPage({ params }: { params: Promise<{ s
                         <TextareaField label="Descrição" name="description" rows={2} defaultValue={v.description} maxLength={2000} id={`vd-${v.id}`} />
                         <Field label="Trocar o link do vídeo (opcional)" name="link" id={`vl-${v.id}`} hint={v.provider === "file" ? "Este vídeo foi enviado antes; cole um link para passar a usar o YouTube, Vimeo ou Bunny." : "Deixe vazio para manter o link atual."} />
                       </ActionForm>
-                      <div className="flex flex-col gap-2 border-t border-line pt-3">
-                        <h3 className="m-0 font-sans text-sm font-semibold">Materiais de apoio ({(materials[v.id] ?? []).length} de {MAX_MATERIALS_PER_LESSON})</h3>
-                        {(materials[v.id] ?? []).map((mt) => (
-                          <div key={mt.id} className="flex items-center gap-2 text-sm">
-                            <Icon name="file" size={18} className="text-ink-muted" />
-                            <span className="min-w-0 flex-1 truncate">{mt.file_name}</span>
-                            <form action={deleteVideoMaterialAction.bind(null, slug, programId, moduleId, mt.id)}>
-                              <button type="submit" className="min-h-9 font-semibold text-danger hover:underline">Apagar</button>
-                            </form>
-                          </div>
-                        ))}
-                        {(materials[v.id] ?? []).length < MAX_MATERIALS_PER_LESSON && (
-                          <ActionForm action={uploadVideoMaterialAction.bind(null, slug, programId, moduleId, v.id)} submitLabel="Anexar" pendingLabel="Enviando..." resetOnSuccess className="flex flex-col gap-2">
-                            <label className="flex flex-col gap-1 text-sm font-semibold">
-                              Arquivo (PDF, XLS, XLSX, DOC ou DOCX, até 4 MB)
-                              <input name="file" type="file" required accept=".pdf,.xls,.xlsx,.doc,.docx" className="text-sm font-normal file:mr-3 file:h-11 file:cursor-pointer file:rounded-[10px] file:border file:border-line-strong file:bg-surface file:px-4 file:text-sm file:font-semibold" />
-                            </label>
-                          </ActionForm>
-                        )}
-                      </div>
                       <form action={deleteVideoAction.bind(null, slug, programId, moduleId, v.id)}>
                         <button type="submit" className="min-h-11 text-sm font-semibold text-danger hover:underline">Excluir esta aula (e os materiais anexados)</button>
                       </form>
@@ -286,13 +289,17 @@ export default async function ModuleVideosPage({ params }: { params: Promise<{ s
         <section id="nova-gravada" aria-labelledby="enviar" className={`${panelCls} flex scroll-mt-4 flex-col gap-3 p-5`}>
           <h2 id="enviar" className="m-0 font-sans text-lg font-semibold">Criar aula gravada</h2>
           <p className="m-0 text-sm text-ink-muted">
-            O vídeo não é enviado para este sistema. Hospede no YouTube (não listado), Vimeo ou Bunny Stream e cole aqui o link ou o código iframe. Depois de criar, abra &quot;Editar&quot; para anexar até {MAX_MATERIALS_PER_LESSON} materiais de apoio.
+            O vídeo não é enviado para este sistema. Hospede no YouTube (não listado), Vimeo ou Bunny Stream e cole aqui o link ou o código iframe. Você pode anexar já um material de apoio (PDF, planilha ou documento) e, depois, até {MAX_MATERIALS_PER_LESSON} por aula, direto na lista de aulas gravadas.
           </p>
           <div className="max-w-xl">
             <ActionForm action={addVideoLinkAction.bind(null, slug, programId, moduleId)} submitLabel="Criar aula gravada" pendingLabel="Criando..." resetOnSuccess className="flex flex-col gap-3">
               <Field label="Título da aula" name="title" id="video-title" required maxLength={160} />
               <TextareaField label="Descrição (opcional)" name="description" rows={2} maxLength={2000} id="video-desc" />
               <TextareaField label="Link do vídeo ou código iframe" name="link" rows={3} required id="video-link" hint="Ex.: https://youtu.be/... · https://vimeo.com/... · código <iframe> do Bunny" />
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Material de apoio (opcional · PDF, XLS, XLSX, DOC ou DOCX, até 4 MB)
+                <input name="file" type="file" accept=".pdf,.xls,.xlsx,.doc,.docx" className="text-sm font-normal file:mr-3 file:h-11 file:cursor-pointer file:rounded-[10px] file:border file:border-line-strong file:bg-surface file:px-4 file:text-sm file:font-semibold" />
+              </label>
             </ActionForm>
           </div>
         </section>

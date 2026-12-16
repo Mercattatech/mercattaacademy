@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Empty, Group, RowLink, Screen, SectionTitle } from "@/components/student-ui";
 import { Vitrine, VitrineHero } from "@/components/vitrine";
@@ -8,6 +8,7 @@ import { agoText, isToday, whenText } from "@/lib/format";
 import { visibleAnnouncements } from "@/lib/services/communication";
 import { studentHome } from "@/lib/services/home";
 import { listShowcase } from "@/lib/services/showcase";
+import { STAFF_ROLES } from "@/lib/guards";
 import { getSession } from "@/lib/session";
 import { getLabels, getRoles, resolveTenant } from "@/lib/tenant";
 import { SiteShell, StudentShell, TenantLogo } from "./_shell/shells";
@@ -18,8 +19,9 @@ import { loadStudent } from "./_shell/student-context";
  * Visitante: vitrine pública com cursos e valores.
  * Aluno (ou equipe): tela Início do protótipo, com próxima aula, pendências e avisos.
  */
-export default async function TenantHome({ params }: { params: Promise<{ slug: string }> }) {
+export default async function TenantHome({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ como?: string }> }) {
   const { slug } = await params;
+  const { como } = await searchParams;
   const tenant = await resolveTenant(slug);
   if (!tenant) notFound();
 
@@ -35,6 +37,9 @@ export default async function TenantHome({ params }: { params: Promise<{ slug: s
       </SiteShell>
     );
   }
+
+  // Equipe (admin, coordenação, secretaria, financeiro, professor) entra pela área administrativa; "Ver como aluno" traz ?como=aluno.
+  if (como !== "aluno" && roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r))) redirect(`/t/${slug}/admin`);
 
   const ctx = await loadStudent(slug, `/t/${slug}`);
   const { announcements, home } = await withContext({ tenantId: tenant.id, userId: ctx.userId }, async (c) => ({
